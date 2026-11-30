@@ -1,27 +1,41 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AppShell } from '@/app/AppShell'
+import { SnapshotContext } from '@/app/SnapshotContext'
 import { Button } from '@/components/ui/button'
 import {
   clearSnapshot,
   loadSnapshot,
+  saveSnapshot,
   type SnapshotLoadError,
 } from '@/data/storage'
 import { useDebouncedAutosave } from '@/data/useDebouncedAutosave'
 import { createEmptySnapshot } from '@/domain/snapshot'
-import type { Snapshot } from '@/domain/types'
+import { markSetupComplete } from '@/domain/setup'
+import type { Account, Snapshot } from '@/domain/types'
+import { AccountMapView } from '@/views/AccountMapView'
+import { DashboardView } from '@/views/DashboardView'
+import { LandingView } from '@/views/LandingView'
+import { RetirementPlannerView } from '@/views/RetirementPlannerView'
+import { SetupView } from '@/views/SetupView'
 
 type AppState =
-  | { status: 'ready'; snapshot: Snapshot }
+  | { status: 'ready'; snapshot: Snapshot; hasSavedPlan: boolean }
   | { status: 'error'; error: SnapshotLoadError }
 
 function loadInitialState(): AppState {
   const result = loadSnapshot()
 
   if (result.status === 'ok') {
-    return { status: 'ready', snapshot: result.snapshot }
+    return { status: 'ready', snapshot: result.snapshot, hasSavedPlan: true }
   }
 
   if (result.status === 'empty') {
-    return { status: 'ready', snapshot: createEmptySnapshot() }
+    return {
+      status: 'ready',
+      snapshot: createEmptySnapshot(),
+      hasSavedPlan: false,
+    }
   }
 
   return { status: 'error', error: result.error }
@@ -33,33 +47,71 @@ export default function App() {
 
   useDebouncedAutosave(snapshot)
 
+  const addAccount = useCallback((account: Account) => {
+    setState((current) => {
+      if (current.status !== 'ready') {
+        return current
+      }
+      return {
+        ...current,
+        hasSavedPlan: true,
+        snapshot: {
+          ...current.snapshot,
+          accounts: [...current.snapshot.accounts, account],
+        },
+      }
+    })
+  }, [])
+
+  const completeSetupSkip = useCallback(() => {
+    if (state.status !== 'ready') {
+      return
+    }
+
+    const completed = markSetupComplete(
+      state.snapshot,
+      new Date().toISOString(),
+    )
+    saveSnapshot(completed)
+    setState({ status: 'ready', snapshot: completed, hasSavedPlan: true })
+  }, [state])
+
   if (state.status === 'error') {
     return (
       <LoadErrorScreen
         error={state.error}
         onReset={() => {
           clearSnapshot()
-          setState({ status: 'ready', snapshot: createEmptySnapshot() })
+          setState({
+            status: 'ready',
+            snapshot: createEmptySnapshot(),
+            hasSavedPlan: false,
+          })
         }}
       />
     )
   }
 
-  return <SkeletonShell />
-}
-
-function SkeletonShell() {
   return (
-    <main className="min-h-screen bg-background p-8">
-      <h1 className="text-4xl">Blueprint Personal Finance</h1>
-      <p className="mt-2 max-w-prose">
-        The planning skeleton is running. Setup, the dashboard, the account
-        map, and the retirement planner arrive in the next slices.
-      </p>
-      <Button className="mt-6" disabled>
-        Start planning
-      </Button>
-    </main>
+    <SnapshotContext.Provider
+      value={{
+        snapshot: state.snapshot,
+        hasSavedPlan: state.hasSavedPlan,
+        addAccount,
+        completeSetupSkip,
+      }}
+    >
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<LandingView />} />
+          <Route path="/setup" element={<SetupView />} />
+          <Route path="/dashboard" element={<DashboardView />} />
+          <Route path="/map" element={<AccountMapView />} />
+          <Route path="/retirement" element={<RetirementPlannerView />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppShell>
+    </SnapshotContext.Provider>
   )
 }
 

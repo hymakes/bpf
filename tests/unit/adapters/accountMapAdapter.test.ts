@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { toReactFlowElements } from '@/adapters/reactflow/accountMapAdapter'
+import { buildAccountMap } from '@/domain/accountMap'
+import { createEmptySnapshot } from '@/domain/snapshot'
+import type { Account, Snapshot } from '@/domain/types'
+
+function populatedSnapshot(): Snapshot {
+  const snapshot = createEmptySnapshot()
+  snapshot.incomes = [
+    { id: 'salary', name: 'Salary', monthlyAmount: 5000 },
+  ]
+  snapshot.accounts = [
+    {
+      id: 'checking',
+      name: 'Checking',
+      accountTypeId: 'cash',
+      balance: 2500,
+      annualRate: 0,
+      taxOnWithdrawal: false,
+    },
+    {
+      id: 'retirement',
+      name: 'Retirement',
+      accountTypeId: '401k',
+      balance: 40000,
+      annualRate: 0.07,
+      taxOnWithdrawal: true,
+    },
+  ]
+  snapshot.transfers = [
+    {
+      id: 'salary-to-checking',
+      source: { kind: 'income', id: 'salary' },
+      destination: { kind: 'account', id: 'checking' },
+      monthlyAmount: 1500,
+    },
+  ]
+  snapshot.budget.housing = 1200
+  snapshot.budget.food = 300
+  snapshot.costs = {
+    included: true,
+    fundingAccountId: 'checking',
+    previousFundingAccountId: null,
+  }
+
+  return snapshot
+}
+
+describe('toReactFlowElements', () => {
+  it('maps the display model to typed ReactFlow nodes and edges', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()))
+
+    expect(flow.nodes.map((node) => [node.id, node.type])).toEqual([
+      ['income:salary', 'income'],
+      ['account:checking', 'account'],
+      ['account:retirement', 'account'],
+      ['costs', 'costs'],
+    ])
+    expect(flow.nodes[1].data).toMatchObject({
+      name: 'Checking',
+      accountTypeLabel: 'Cash',
+      category: 'cash',
+      balance: 2500,
+    })
+    expect(flow.nodes[3].data).toMatchObject({ monthlyCosts: 1500 })
+
+    expect(flow.edges).toEqual([
+      expect.objectContaining({
+        id: 'transfer:salary-to-checking',
+        source: 'income:salary',
+        target: 'account:checking',
+        label: '$1,500/mo',
+        data: { monthlyAmount: 1500, derived: false },
+      }),
+      expect.objectContaining({
+        id: 'costs-edge',
+        source: 'account:checking',
+        target: 'costs',
+        label: '$1,500/mo',
+        data: { monthlyAmount: 1500, derived: true },
+      }),
+    ])
+  })
+
+  it('lays out layers left to right and rows in insertion order', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()))
+    const positions = new Map(flow.nodes.map((node) => [node.id, node.position]))
+
+    expect(positions.get('income:salary')).toEqual({ x: 0, y: 0 })
+    expect(positions.get('account:checking')).toEqual({ x: 320, y: 0 })
+    expect(positions.get('account:retirement')).toEqual({ x: 320, y: 160 })
+    expect(positions.get('costs')).toEqual({ x: 640, y: 0 })
+  })
+
+  it('ignores any position data left on persisted accounts', () => {
+    const snapshot = populatedSnapshot()
+    ;(snapshot.accounts[0] as Account & {
+      position?: { x: number; y: number }
+    }).position = { x: 999, y: 999 }
+
+    const flow = toReactFlowElements(buildAccountMap(snapshot))
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+
+    expect(checking?.position).toEqual({ x: 320, y: 0 })
+  })
+})

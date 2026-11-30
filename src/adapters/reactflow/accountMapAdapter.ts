@@ -1,0 +1,116 @@
+import {
+  MarkerType,
+  type Edge,
+  type Node,
+} from '@xyflow/react'
+import type {
+  AccountMapEdge,
+  AccountMapModel,
+  AccountMapNode,
+} from '@/domain/accountMap'
+import type { AccountTypeCategory } from '@/domain/types'
+import { formatMonthly } from '@/lib/format'
+
+export interface IncomeNodeData extends Record<string, unknown> {
+  name: string
+  monthlyAmount: number
+}
+
+export interface AccountNodeData extends Record<string, unknown> {
+  name: string
+  accountTypeId: string
+  accountTypeLabel: string
+  category: AccountTypeCategory
+  balance: number
+}
+
+export interface CostsNodeData extends Record<string, unknown> {
+  monthlyCosts: number
+}
+
+export type IncomeFlowNode = Node<IncomeNodeData, 'income'>
+export type AccountFlowNode = Node<AccountNodeData, 'account'>
+export type CostsFlowNode = Node<CostsNodeData, 'costs'>
+export type AccountMapFlowNode =
+  | IncomeFlowNode
+  | AccountFlowNode
+  | CostsFlowNode
+
+export interface AccountMapFlow {
+  nodes: AccountMapFlowNode[]
+  edges: Edge[]
+}
+
+const COLUMN_X = {
+  income: 0,
+  account: 320,
+  costs: 640,
+} as const
+
+const ROW_GAP = 160
+
+function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
+  if (node.kind === 'income') {
+    return {
+      id: node.id,
+      type: 'income',
+      position,
+      data: {
+        name: node.name,
+        monthlyAmount: node.monthlyAmount,
+      },
+    } satisfies IncomeFlowNode
+  }
+
+  if (node.kind === 'account') {
+    return {
+      id: node.id,
+      type: 'account',
+      position,
+      data: {
+        name: node.name,
+        accountTypeId: node.accountTypeId,
+        accountTypeLabel: node.accountTypeLabel,
+        category: node.category,
+        balance: node.balance,
+      },
+    } satisfies AccountFlowNode
+  }
+
+  return {
+    id: node.id,
+    type: 'costs',
+    position,
+    data: { monthlyCosts: node.monthlyCosts },
+  } satisfies CostsFlowNode
+}
+
+function flowEdge(edge: AccountMapEdge): Edge {
+  return {
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    type: 'smoothstep',
+    label: formatMonthly(edge.monthlyAmount),
+    markerEnd: { type: MarkerType.ArrowClosed },
+    data: {
+      monthlyAmount: edge.monthlyAmount,
+      derived: edge.derived,
+    },
+  }
+}
+
+export function toReactFlowElements(model: AccountMapModel): AccountMapFlow {
+  const nextRow = { income: 0, account: 0, costs: 0 }
+
+  const nodes = model.nodes.map((node) => {
+    const row = nextRow[node.kind]
+    nextRow[node.kind] += 1
+    return flowNode(node, { x: COLUMN_X[node.kind], y: row * ROW_GAP })
+  })
+
+  return {
+    nodes,
+    edges: model.edges.map(flowEdge),
+  }
+}
