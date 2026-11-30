@@ -1,0 +1,44 @@
+[
+  {
+    "id": "cash",
+    "label": "Cash",
+    "category": "cash",
+    "taxAdvantaged": false,
+    "defaultTaxOnWithdrawal": false
+  },
+  {
+    "id": "savings",
+    "label": "Savings",
+    "category": "cash",
+    "taxAdvantaged": false,
+    "defaultTaxOnWithdrawal": false
+  },
+  {
+    "id": "401k",
+    "label": "401k",
+    "category": "investment",
+    "taxAdvantaged": true,
+    "defaultTaxOnWithdrawal": true
+  },
+  {
+    "id": "hsa",
+    "label": "HSA",
+    "category": "investment",
+    "taxAdvantaged": true,
+    "defaultTaxOnWithdrawal": true
+  },
+  {
+    "id": "brokerage",
+    "label": "Brokerage",
+    "category": "investment",
+    "taxAdvantaged": false,
+    "defaultTaxOnWithdrawal": true
+  },
+  {
+    "id": "roth-ira",
+    "label": "Roth IRA",
+    "category": "investment",
+    "taxAdvantaged": true,
+    "defaultTaxOnWithdrawal": false
+  }
+]
