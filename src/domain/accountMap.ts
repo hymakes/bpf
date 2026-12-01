@@ -1,8 +1,11 @@
 import { accountTypesById } from './accountTypes'
 import { getMonthlyCosts } from './budget'
 import type {
+  Account,
   AccountTypeCategory,
+  Income,
   Snapshot,
+  Transfer,
   TransferEndpoint,
 } from './types'
 
@@ -144,3 +147,125 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
 
   return { nodes, edges }
 }
+
+function validateAccount(account: Account) {
+  if (!account.name?.trim()) throw new Error('Account name is required')
+  if (!accountTypesById.has(account.accountTypeId)) throw new Error('Unknown account type')
+  if (!Number.isFinite(account.balance)) throw new Error('Invalid balance')
+  if (!Number.isFinite(account.annualRate)) throw new Error('Invalid annual rate')
+  if (typeof account.taxOnWithdrawal !== 'boolean') throw new Error('Invalid tax treatment')
+}
+
+function endpointExists(snapshot: Snapshot, endpoint: TransferEndpoint): boolean {
+  if (endpoint.kind === 'income') return snapshot.incomes.some((i) => i.id === endpoint.id)
+  if (endpoint.kind === 'account') return snapshot.accounts.some((a) => a.id === endpoint.id)
+  return true
+}
+
+function sameEndpoint(a: TransferEndpoint, b: TransferEndpoint): boolean {
+  return a.kind === b.kind && (a.kind !== 'costs' ? (a as { id: string }).id === (b as { id: string }).id : true)
+}
+
+export function addAccount(snapshot: Snapshot, account: Account): Snapshot {
+  validateAccount(account)
+  if (snapshot.accounts.some((a) => a.id === account.id)) throw new Error('Duplicate account id')
+  return { ...snapshot, accounts: [...snapshot.accounts, account] }
+}
+
+export function updateAccount(snapshot: Snapshot, id: string, patch: Partial<Account>): Snapshot {
+  const idx = snapshot.accounts.findIndex((a) => a.id === id)
+  if (idx === -1) throw new Error('Account not found')
+  const updated = { ...snapshot.accounts[idx], ...patch, id }
+  validateAccount(updated)
+  const accounts = [...snapshot.accounts]
+  accounts[idx] = updated
+  return { ...snapshot, accounts }
+}
+
+export function deleteAccount(snapshot: Snapshot, id: string): Snapshot {
+  return {
+    ...snapshot,
+    accounts: snapshot.accounts.filter((a) => a.id !== id),
+    transfers: snapshot.transfers.filter(
+      (t) => !sameEndpoint(t.source, { kind: 'account', id }) && !sameEndpoint(t.destination, { kind: 'account', id }),
+    ),
+  }
+}
+
+export function addIncome(snapshot: Snapshot, income: Income): Snapshot {
+  if (!income.name?.trim()) throw new Error('Income name is required')
+  if (!Number.isFinite(income.monthlyAmount)) throw new Error('Invalid monthly amount')
+  if (snapshot.incomes.some((i) => i.id === income.id)) throw new Error('Duplicate income id')
+  return { ...snapshot, incomes: [...snapshot.incomes, income] }
+}
+
+export function updateIncome(snapshot: Snapshot, id: string, patch: Partial<Income>): Snapshot {
+  const idx = snapshot.incomes.findIndex((i) => i.id === id)
+  if (idx === -1) throw new Error('Income not found')
+  const updated = { ...snapshot.incomes[idx], ...patch, id }
+  if (!updated.name?.trim()) throw new Error('Income name is required')
+  if (!Number.isFinite(updated.monthlyAmount)) throw new Error('Invalid monthly amount')
+  const incomes = [...snapshot.incomes]
+  incomes[idx] = updated
+  return { ...snapshot, incomes }
+}
+
+export function deleteIncome(snapshot: Snapshot, id: string): Snapshot {
+  return {
+    ...snapshot,
+    incomes: snapshot.incomes.filter((i) => i.id !== id),
+    transfers: snapshot.transfers.filter(
+      (t) => !sameEndpoint(t.source, { kind: 'income', id }) && !sameEndpoint(t.destination, { kind: 'income', id }),
+    ),
+  }
+}
+
+export function addTransfer(snapshot: Snapshot, transfer: Transfer): Snapshot {
+  if (!Number.isFinite(transfer.monthlyAmount) || transfer.monthlyAmount <= 0) throw new Error('Transfer amount must be positive')
+  if (sameEndpoint(transfer.source, transfer.destination)) throw new Error('Self-transfer not allowed')
+  if (!endpointExists(snapshot, transfer.source)) throw new Error('Missing source endpoint')
+  if (!endpointExists(snapshot, transfer.destination)) throw new Error('Missing destination endpoint')
+  if (snapshot.transfers.some((t) => t.id === transfer.id)) throw new Error('Duplicate transfer id')
+  return { ...snapshot, transfers: [...snapshot.transfers, transfer] }
+}
+
+export function updateTransfer(snapshot: Snapshot, id: string, patch: Partial<Transfer>): Snapshot {
+  const idx = snapshot.transfers.findIndex((t) => t.id === id)
+  if (idx === -1) throw new Error('Transfer not found')
+  const updated = { ...snapshot.transfers[idx], ...patch, id: snapshot.transfers[idx].id }
+  if (!Number.isFinite(updated.monthlyAmount) || updated.monthlyAmount <= 0) throw new Error('Transfer amount must be positive')
+  if (sameEndpoint(updated.source, updated.destination)) throw new Error('Self-transfer not allowed')
+  if (!endpointExists(snapshot, updated.source)) throw new Error('Missing source endpoint')
+  if (!endpointExists(snapshot, updated.destination)) throw new Error('Missing destination endpoint')
+  const transfers = [...snapshot.transfers]
+  transfers[idx] = updated
+  return { ...snapshot, transfers }
+}
+
+export function deleteTransfer(snapshot: Snapshot, id: string): Snapshot {
+  return { ...snapshot, transfers: snapshot.transfers.filter((t) => t.id !== id) }
+}
+
+export interface IncomeOverAllocation {
+  incomeId: string
+  overage: number
+}
+
+export function getIncomeOverAllocationWarnings(snapshot: Snapshot): IncomeOverAllocation[] {
+  return snapshot.incomes
+    .map((income) => {
+      const total = snapshot.transfers
+        .filter((t) => t.source.kind === 'income' && t.source.id === income.id)
+        .reduce((sum, t) => sum + t.monthlyAmount, 0)
+      const overage = total - income.monthlyAmount
+      if (overage > 0) return { incomeId: income.id, overage }
+      return null
+    })
+    .filter((x): x is IncomeOverAllocation => x !== null)
+}
+
+// aliases
+export const incomeOverAllocationWarnings = getIncomeOverAllocationWarnings
+export const getIncomeCapWarnings = getIncomeOverAllocationWarnings
+export const incomeCapWarnings = getIncomeOverAllocationWarnings
+export const getOverAllocatedIncomes = getIncomeOverAllocationWarnings

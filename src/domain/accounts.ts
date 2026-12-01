@@ -27,3 +27,16 @@ export function withAccount(snapshot: Snapshot, account: Account): Snapshot {
     accounts: [...snapshot.accounts, account],
   }
 }
+
+export {
+  addAccount,
+  updateAccount,
+  deleteAccount,
+  addIncome,
+  updateIncome,
+  deleteIncome,
+  addTransfer,
+  updateTransfer,
+  deleteTransfer,
+  getIncomeOverAllocationWarnings,
+} from './accountMap'
