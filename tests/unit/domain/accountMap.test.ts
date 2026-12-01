@@ -89,6 +89,7 @@ describe('buildAccountMap', () => {
         target: 'account:checking',
         monthlyAmount: 1500,
         derived: false,
+        transferId: 'salary-to-checking',
       },
       {
         id: 'costs-edge',
@@ -96,6 +97,7 @@ describe('buildAccountMap', () => {
         target: 'costs',
         monthlyAmount: 1500,
         derived: true,
+        transferId: null,
       },
     ])
   })

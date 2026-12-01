@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAccount, withAccount } from '@/domain/accounts'
-import { createEmptySnapshot } from '@/domain/snapshot'
+import { createAccount } from '@/domain/accounts'
 
 describe('createAccount', () => {
   it('derives withdrawal-tax defaults from the account type', () => {
@@ -30,23 +29,5 @@ describe('createAccount', () => {
     })
 
     expect(account.taxOnWithdrawal).toBe(false)
-  })
-})
-
-describe('withAccount', () => {
-  it('appends the account without mutating the snapshot', () => {
-    const snapshot = createEmptySnapshot()
-    const account = createAccount({
-      id: 'checking',
-      name: 'Checking',
-      accountTypeId: 'cash',
-      balance: 2500,
-    })
-
-    const next = withAccount(snapshot, account)
-
-    expect(next.accounts).toEqual([account])
-    expect(snapshot.accounts).toEqual([])
-    expect(next.profile).toBe(snapshot.profile)
   })
 })

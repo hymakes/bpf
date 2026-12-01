@@ -12,11 +12,14 @@ import type { AccountTypeCategory } from '@/domain/types'
 import { formatMonthly } from '@/lib/format'
 
 export interface IncomeNodeData extends Record<string, unknown> {
+  incomeId: string
   name: string
   monthlyAmount: number
+  overage: number | null
 }
 
 export interface AccountNodeData extends Record<string, unknown> {
+  accountId: string
   name: string
   accountTypeId: string
   accountTypeLabel: string
@@ -56,8 +59,10 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
       type: 'income',
       position,
       data: {
+        incomeId: node.incomeId,
         name: node.name,
         monthlyAmount: node.monthlyAmount,
+        overage: node.overage,
       },
     } satisfies IncomeFlowNode
   }
@@ -68,6 +73,7 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
       type: 'account',
       position,
       data: {
+        accountId: node.accountId,
         name: node.name,
         accountTypeId: node.accountTypeId,
         accountTypeLabel: node.accountTypeLabel,
@@ -85,6 +91,12 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
   } satisfies CostsFlowNode
 }
 
+export interface EdgeData extends Record<string, unknown> {
+  monthlyAmount: number
+  derived: boolean
+  transferId: string | null
+}
+
 function flowEdge(edge: AccountMapEdge): Edge {
   return {
     id: edge.id,
@@ -96,7 +108,8 @@ function flowEdge(edge: AccountMapEdge): Edge {
     data: {
       monthlyAmount: edge.monthlyAmount,
       derived: edge.derived,
-    },
+      transferId: edge.transferId,
+    } satisfies EdgeData,
   }
 }
 

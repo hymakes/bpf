@@ -88,6 +88,10 @@ _Avoid_: Expense node, spending node
 A directed monthly amount of money moved from an **Income** or **Account** to an **Account**. The same amount repeats each month of a **Projection**.
 _Avoid_: Edge, payment, transaction
 
+**Over-allocation**:
+The state where an **Income**'s outgoing **Transfer** amounts sum to more than its monthly amount. It is a warning, not an error: the Transfer amounts are kept and used by the **Projection**.
+_Avoid_: Income cap, overspending
+
 **Projection**:
 A non-destructive what-if scenario over a user-chosen horizon in years. It applies every **Transfer** month by month and produces end-of-horizon values for the graph plus a month-by-month breakdown, without changing the user's saved data.
 _Avoid_: Simulation, forecast

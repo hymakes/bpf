@@ -1,5 +1,5 @@
 import { accountTypesById } from './accountTypes'
-import type { Account, AccountTypeId, Snapshot } from './types'
+import type { Account, AccountTypeId } from './types'
 
 export interface NewAccountInput {
   id: string
@@ -18,12 +18,5 @@ export function createAccount(input: NewAccountInput): Account {
     balance: input.balance,
     annualRate: 0,
     taxOnWithdrawal: accountType?.defaultTaxOnWithdrawal ?? false,
-  }
-}
-
-export function withAccount(snapshot: Snapshot, account: Account): Snapshot {
-  return {
-    ...snapshot,
-    accounts: [...snapshot.accounts, account],
   }
 }

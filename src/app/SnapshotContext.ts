@@ -1,10 +1,18 @@
 import { createContext, useContext } from 'react'
-import type { Account, Snapshot } from '@/domain/types'
+import type { Account, Income, Snapshot, Transfer } from '@/domain/types'
 
 export interface SnapshotContextValue {
   snapshot: Snapshot
   hasSavedPlan: boolean
   addAccount: (account: Account) => void
+  updateAccount: (id: string, patch: Partial<Account>) => void
+  deleteAccount: (id: string) => void
+  addIncome: (income: Income) => void
+  updateIncome: (id: string, patch: Partial<Income>) => void
+  deleteIncome: (id: string) => void
+  addTransfer: (transfer: Transfer) => void
+  updateTransfer: (id: string, patch: Partial<Transfer>) => void
+  deleteTransfer: (id: string) => void
   completeSetup: (snapshot: Snapshot) => void
 }
 

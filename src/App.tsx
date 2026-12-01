@@ -11,9 +11,24 @@ import {
 } from '@/data/storage'
 import { useDebouncedAutosave } from '@/data/useDebouncedAutosave'
 import { createEmptySnapshot } from '@/domain/snapshot'
-import { withAccount } from '@/domain/accounts'
+import {
+  addAccount as addAccountToSnapshot,
+  addIncome as addIncomeToSnapshot,
+  addTransfer as addTransferToSnapshot,
+  deleteAccount as deleteAccountFromSnapshot,
+  deleteIncome as deleteIncomeFromSnapshot,
+  deleteTransfer as deleteTransferFromSnapshot,
+  updateAccount as updateAccountInSnapshot,
+  updateIncome as updateIncomeInSnapshot,
+  updateTransfer as updateTransferInSnapshot,
+} from '@/domain/accountMap'
 import { markSetupComplete } from '@/domain/setup'
-import type { Account, Snapshot } from '@/domain/types'
+import type {
+  Account,
+  Income,
+  Snapshot,
+  Transfer,
+} from '@/domain/types'
 import { AccountMapView } from '@/views/AccountMapView'
 import { DashboardView } from '@/views/DashboardView'
 import { LandingView } from '@/views/LandingView'
@@ -48,13 +63,12 @@ export default function App() {
 
   useDebouncedAutosave(snapshot)
 
-  const addAccount = useCallback(
-    (account: Account) => {
+  const commit = useCallback(
+    (nextSnapshot: Snapshot) => {
       if (state.status !== 'ready') {
         return
       }
 
-      const nextSnapshot = withAccount(state.snapshot, account)
       saveSnapshot(nextSnapshot)
       setState({
         status: 'ready',
@@ -63,6 +77,80 @@ export default function App() {
       })
     },
     [state],
+  )
+
+  const mutate = useCallback(
+    (mutator: (snapshot: Snapshot) => Snapshot) => {
+      if (state.status !== 'ready') {
+        return
+      }
+
+      commit(mutator(state.snapshot))
+    },
+    [state, commit],
+  )
+
+  const addAccount = useCallback(
+    (account: Account) => {
+      mutate((current) => addAccountToSnapshot(current, account))
+    },
+    [mutate],
+  )
+
+  const updateAccount = useCallback(
+    (id: string, patch: Partial<Account>) => {
+      mutate((current) => updateAccountInSnapshot(current, id, patch))
+    },
+    [mutate],
+  )
+
+  const deleteAccount = useCallback(
+    (id: string) => {
+      mutate((current) => deleteAccountFromSnapshot(current, id))
+    },
+    [mutate],
+  )
+
+  const addIncome = useCallback(
+    (income: Income) => {
+      mutate((current) => addIncomeToSnapshot(current, income))
+    },
+    [mutate],
+  )
+
+  const updateIncome = useCallback(
+    (id: string, patch: Partial<Income>) => {
+      mutate((current) => updateIncomeInSnapshot(current, id, patch))
+    },
+    [mutate],
+  )
+
+  const deleteIncome = useCallback(
+    (id: string) => {
+      mutate((current) => deleteIncomeFromSnapshot(current, id))
+    },
+    [mutate],
+  )
+
+  const addTransfer = useCallback(
+    (transfer: Transfer) => {
+      mutate((current) => addTransferToSnapshot(current, transfer))
+    },
+    [mutate],
+  )
+
+  const updateTransfer = useCallback(
+    (id: string, patch: Partial<Transfer>) => {
+      mutate((current) => updateTransferInSnapshot(current, id, patch))
+    },
+    [mutate],
+  )
+
+  const deleteTransfer = useCallback(
+    (id: string) => {
+      mutate((current) => deleteTransferFromSnapshot(current, id))
+    },
+    [mutate],
   )
 
   const completeSetup = useCallback(
@@ -75,10 +163,9 @@ export default function App() {
         nextSnapshot,
         new Date().toISOString(),
       )
-      saveSnapshot(completed)
-      setState({ status: 'ready', snapshot: completed, hasSavedPlan: true })
+      commit(completed)
     },
-    [state],
+    [state, commit],
   )
 
   if (state.status === 'error') {
@@ -103,6 +190,14 @@ export default function App() {
         snapshot: state.snapshot,
         hasSavedPlan: state.hasSavedPlan,
         addAccount,
+        updateAccount,
+        deleteAccount,
+        addIncome,
+        updateIncome,
+        deleteIncome,
+        addTransfer,
+        updateTransfer,
+        deleteTransfer,
         completeSetup,
       }}
     >

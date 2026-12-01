@@ -70,14 +70,14 @@ describe('toReactFlowElements', () => {
         source: 'income:salary',
         target: 'account:checking',
         label: '$1,500/mo',
-        data: { monthlyAmount: 1500, derived: false },
+        data: { monthlyAmount: 1500, derived: false, transferId: 'salary-to-checking' },
       }),
       expect.objectContaining({
         id: 'costs-edge',
         source: 'account:checking',
         target: 'costs',
         label: '$1,500/mo',
-        data: { monthlyAmount: 1500, derived: true },
+        data: { monthlyAmount: 1500, derived: true, transferId: null },
       }),
     ])
   })
@@ -102,5 +102,31 @@ describe('toReactFlowElements', () => {
     const checking = flow.nodes.find((node) => node.id === 'account:checking')
 
     expect(checking?.position).toEqual({ x: 320, y: 0 })
+  })
+
+  it('marks over-allocated Income nodes and leaves funded ones clear', () => {
+    const snapshot = populatedSnapshot()
+    snapshot.transfers.push({
+      id: 'salary-to-retirement',
+      source: { kind: 'income', id: 'salary' },
+      destination: { kind: 'account', id: 'retirement' },
+      monthlyAmount: 4200,
+    })
+
+    const flow = toReactFlowElements(buildAccountMap(snapshot))
+    const salary = flow.nodes.find((node) => node.id === 'income:salary')
+
+    expect(salary?.data).toMatchObject({ overage: 700 })
+  })
+
+  it('exposes the Transfer id on editable edges for form lookup', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()))
+    const editable = flow.edges.find(
+      (edge) => edge.id === 'transfer:salary-to-checking',
+    )
+    const derived = flow.edges.find((edge) => edge.id === 'costs-edge')
+
+    expect(editable?.data).toMatchObject({ transferId: 'salary-to-checking' })
+    expect(derived?.data).toMatchObject({ transferId: null })
   })
 })
