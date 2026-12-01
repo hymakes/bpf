@@ -28,7 +28,8 @@ export function AccountMapView() {
     [snapshot],
   )
 
-  const isEmpty = snapshot.accounts.length === 0 && snapshot.incomes.length === 0
+  const isEmpty = flow.nodes.length === 0
+  const layoutKey = flow.nodes.map((node) => node.id).join('|')
 
   return (
     <div className="space-y-6">
@@ -45,8 +46,9 @@ export function AccountMapView() {
 
       <div className="relative h-[560px] w-full border-2 border-border bg-secondary-background">
         <ReactFlow
-          nodes={isEmpty ? [] : flow.nodes}
-          edges={isEmpty ? [] : flow.edges}
+          key={layoutKey}
+          nodes={flow.nodes}
+          edges={flow.edges}
           nodeTypes={accountMapNodeTypes}
           fitView
           fitViewOptions={{ padding: 0.25 }}
@@ -65,8 +67,8 @@ export function AccountMapView() {
                 <EmptyHeader>
                   <EmptyTitle>No accounts yet</EmptyTitle>
                   <EmptyDescription>
-                    Add your first Account to see the graph. Income, Costs, and
-                    Transfers arrive in the account-map editing slice.
+                    Add your first Account to see the graph. Income and Transfer
+                    editing arrives in the account-map slice.
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>

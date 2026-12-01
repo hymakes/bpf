@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { accountTypes, accountTypesById } from '@/domain/accountTypes'
-import type { Account } from '@/domain/types'
+import {
+  accountTypes,
+  DEFAULT_ACCOUNT_TYPE_ID,
+} from '@/domain/accountTypes'
+import { createAccount } from '@/domain/accounts'
 import { useSnapshot } from '@/app/SnapshotContext'
 import { createId } from '@/lib/id'
 import { Button } from '@/components/ui/button'
@@ -36,7 +39,7 @@ export function AddAccountSheet({
 }) {
   const { addAccount } = useSnapshot()
   const [name, setName] = useState('')
-  const [accountTypeId, setAccountTypeId] = useState('cash')
+  const [accountTypeId, setAccountTypeId] = useState(DEFAULT_ACCOUNT_TYPE_ID)
   const [balance, setBalance] = useState('0')
   const [error, setError] = useState<string | null>(null)
 
@@ -45,7 +48,7 @@ export function AddAccountSheet({
       return
     }
     setName('')
-    setAccountTypeId('cash')
+    setAccountTypeId(DEFAULT_ACCOUNT_TYPE_ID)
     setBalance('0')
     setError(null)
   }, [open])
@@ -66,15 +69,12 @@ export function AddAccountSheet({
       return
     }
 
-    const accountType = accountTypesById.get(accountTypeId)
-    const account: Account = {
+    const account = createAccount({
       id: createId(),
       name: trimmedName,
       accountTypeId,
       balance: parsedBalance,
-      annualRate: 0,
-      taxOnWithdrawal: accountType?.defaultTaxOnWithdrawal ?? false,
-    }
+    })
 
     addAccount(account)
     onOpenChange(false)
@@ -107,7 +107,9 @@ export function AddAccountSheet({
             <Select
               items={accountTypeItems}
               value={accountTypeId}
-              onValueChange={(value) => setAccountTypeId(value ?? 'cash')}
+              onValueChange={(value) =>
+                setAccountTypeId(value ?? DEFAULT_ACCOUNT_TYPE_ID)
+              }
             >
               <SelectTrigger id="account-type">
                 <SelectValue />

@@ -123,6 +123,24 @@ describe('buildAccountMap', () => {
     expect(model.nodes.map((node) => node.id)).toContain('costs')
     expect(model.edges.map((edge) => edge.id)).not.toContain('costs-edge')
   })
+
+  it('draws nothing for an empty snapshot with a zero budget', () => {
+    const model = buildAccountMap(createEmptySnapshot())
+
+    expect(model.nodes).toEqual([])
+    expect(model.edges).toEqual([])
+  })
+
+  it('keeps a Costs-only node when there is spending but no accounts or incomes', () => {
+    const snapshot = createEmptySnapshot()
+    snapshot.budget.housing = 900
+
+    const model = buildAccountMap(snapshot)
+
+    expect(model.nodes).toEqual([
+      { kind: 'costs', id: 'costs', monthlyCosts: 900 },
+    ])
+  })
 })
 
 describe('markSetupComplete', () => {

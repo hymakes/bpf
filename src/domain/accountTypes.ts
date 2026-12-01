@@ -10,6 +10,8 @@ import {
   type ValidationIssue,
 } from './validation'
 
+export const DEFAULT_ACCOUNT_TYPE_ID: AccountTypeId = 'cash'
+
 const REQUIRED_ACCOUNT_TYPE_IDS = [
   'cash',
   'savings',

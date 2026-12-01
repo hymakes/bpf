@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -63,9 +63,7 @@ describe('routed walking skeleton', () => {
 
     expect(await screen.findByText('Checking')).toBeInTheDocument()
 
-    await waitFor(() => {
-      expect(window.localStorage.getItem(STORAGE_KEY)).toContain('Checking')
-    })
+    expect(window.localStorage.getItem(STORAGE_KEY)).toContain('Checking')
 
     firstRender.unmount()
     renderApp('/map')

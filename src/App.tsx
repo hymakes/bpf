@@ -11,6 +11,7 @@ import {
 } from '@/data/storage'
 import { useDebouncedAutosave } from '@/data/useDebouncedAutosave'
 import { createEmptySnapshot } from '@/domain/snapshot'
+import { withAccount } from '@/domain/accounts'
 import { markSetupComplete } from '@/domain/setup'
 import type { Account, Snapshot } from '@/domain/types'
 import { AccountMapView } from '@/views/AccountMapView'
@@ -47,21 +48,22 @@ export default function App() {
 
   useDebouncedAutosave(snapshot)
 
-  const addAccount = useCallback((account: Account) => {
-    setState((current) => {
-      if (current.status !== 'ready') {
-        return current
+  const addAccount = useCallback(
+    (account: Account) => {
+      if (state.status !== 'ready') {
+        return
       }
-      return {
-        ...current,
+
+      const nextSnapshot = withAccount(state.snapshot, account)
+      saveSnapshot(nextSnapshot)
+      setState({
+        status: 'ready',
+        snapshot: nextSnapshot,
         hasSavedPlan: true,
-        snapshot: {
-          ...current.snapshot,
-          accounts: [...current.snapshot.accounts, account],
-        },
-      }
-    })
-  }, [])
+      })
+    },
+    [state],
+  )
 
   const completeSetupSkip = useCallback(() => {
     if (state.status !== 'ready') {

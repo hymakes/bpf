@@ -100,8 +100,13 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
   }
 
   const monthlyCosts = getMonthlyCosts(snapshot.budget)
+  const costsNodeIncluded =
+    snapshot.costs.included &&
+    (snapshot.accounts.length > 0 ||
+      snapshot.incomes.length > 0 ||
+      monthlyCosts > 0)
 
-  if (snapshot.costs.included) {
+  if (costsNodeIncluded) {
     nodes.push({
       kind: 'costs',
       id: COSTS_NODE_ID,
@@ -112,8 +117,8 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
   const edges: AccountMapEdge[] = []
 
   for (const transfer of snapshot.transfers) {
-    const source = endpointNodeId(transfer.source, snapshot.costs.included)
-    const target = endpointNodeId(transfer.destination, snapshot.costs.included)
+    const source = endpointNodeId(transfer.source, costsNodeIncluded)
+    const target = endpointNodeId(transfer.destination, costsNodeIncluded)
     if (!source || !target) {
       continue
     }
@@ -127,7 +132,7 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
     })
   }
 
-  if (snapshot.costs.included && snapshot.costs.fundingAccountId) {
+  if (costsNodeIncluded && snapshot.costs.fundingAccountId) {
     edges.push({
       id: 'costs-edge',
       source: accountNodeId(snapshot.costs.fundingAccountId),
