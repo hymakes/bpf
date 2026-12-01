@@ -25,6 +25,9 @@ export interface AccountNodeData extends Record<string, unknown> {
   accountTypeLabel: string
   category: AccountTypeCategory
   balance: number
+  projectedBalance: number | null
+  projectionLabel: string | null
+  isProjectedNegative: boolean
 }
 
 export interface CostsNodeData extends Record<string, unknown> {
@@ -46,6 +49,15 @@ export interface AccountMapFlow {
   edges: Edge[]
 }
 
+export interface ProjectionOverlay {
+  horizonYears: number
+  endBalances: Record<string, number>
+}
+
+export function projectionLabel(horizonYears: number): string {
+  return `Projected value in ${horizonYears} year${horizonYears === 1 ? '' : 's'}`
+}
+
 const COLUMN_X = {
   income: 0,
   account: 320,
@@ -54,7 +66,11 @@ const COLUMN_X = {
 
 const ROW_GAP = 160
 
-function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
+function flowNode(
+  node: AccountMapNode,
+  position: { x: number; y: number },
+  projection: ProjectionOverlay | null,
+) {
   if (node.kind === 'income') {
     return {
       id: node.id,
@@ -70,6 +86,8 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
   }
 
   if (node.kind === 'account') {
+    const projectedBalance = projection?.endBalances[node.accountId] ?? null
+
     return {
       id: node.id,
       type: 'account',
@@ -81,6 +99,14 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
         accountTypeLabel: node.accountTypeLabel,
         category: node.category,
         balance: node.balance,
+        projectedBalance,
+        projectionLabel:
+          projection !== null
+            ? projectedBalance !== null
+              ? projectionLabel(projection.horizonYears)
+              : 'Not in projection'
+            : null,
+        isProjectedNegative: projectedBalance !== null && projectedBalance < 0,
       },
     } satisfies AccountFlowNode
   }
@@ -119,13 +145,16 @@ function flowEdge(edge: AccountMapEdge): Edge {
   }
 }
 
-export function toReactFlowElements(model: AccountMapModel): AccountMapFlow {
+export function toReactFlowElements(
+  model: AccountMapModel,
+  projection: ProjectionOverlay | null = null,
+): AccountMapFlow {
   const nextRow = { income: 0, account: 0, costs: 0 }
 
   const nodes = model.nodes.map((node) => {
     const row = nextRow[node.kind]
     nextRow[node.kind] += 1
-    return flowNode(node, { x: COLUMN_X[node.kind], y: row * ROW_GAP })
+    return flowNode(node, { x: COLUMN_X[node.kind], y: row * ROW_GAP }, projection)
   })
 
   return {

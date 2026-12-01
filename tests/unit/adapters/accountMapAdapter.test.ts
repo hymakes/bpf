@@ -149,3 +149,69 @@ describe('toReactFlowElements', () => {
     expect(derived?.data).toMatchObject({ transferId: null })
   })
 })
+
+describe('toReactFlowElements projection overlay', () => {
+  it('leaves Account nodes on current balances without a projection', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()))
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+
+    expect(checking?.data).toMatchObject({
+      balance: 2500,
+      projectedBalance: null,
+      projectionLabel: null,
+      isProjectedNegative: false,
+    })
+  })
+
+  it('overlays end-of-horizon balances and labels on Account nodes', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()), {
+      horizonYears: 10,
+      endBalances: { checking: 12500, retirement: 80000 },
+    })
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+    const retirement = flow.nodes.find(
+      (node) => node.id === 'account:retirement',
+    )
+
+    expect(checking?.data).toMatchObject({
+      balance: 2500,
+      projectedBalance: 12500,
+      projectionLabel: 'Projected value in 10 years',
+      isProjectedNegative: false,
+    })
+    expect(retirement?.data).toMatchObject({ projectedBalance: 80000 })
+  })
+
+  it('flags negative projected balances and uses a singular year label', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()), {
+      horizonYears: 1,
+      endBalances: { checking: -500, retirement: 0 },
+    })
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+    const retirement = flow.nodes.find(
+      (node) => node.id === 'account:retirement',
+    )
+
+    expect(checking?.data).toMatchObject({
+      projectedBalance: -500,
+      projectionLabel: 'Projected value in 1 year',
+      isProjectedNegative: true,
+    })
+    expect(retirement?.data).toMatchObject({ isProjectedNegative: false })
+  })
+
+  it('labels Accounts missing from a held projection as not in the projection', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()), {
+      horizonYears: 10,
+      endBalances: { retirement: 80000 },
+    })
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+
+    expect(checking?.data).toMatchObject({
+      balance: 2500,
+      projectedBalance: null,
+      projectionLabel: 'Not in projection',
+      isProjectedNegative: false,
+    })
+  })
+})

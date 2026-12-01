@@ -6,7 +6,10 @@ import {
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { toReactFlowElements } from '@/adapters/reactflow/accountMapAdapter'
+import {
+  toReactFlowElements,
+  type ProjectionOverlay,
+} from '@/adapters/reactflow/accountMapAdapter'
 import { useSnapshot } from '@/app/SnapshotContext'
 import {
   AccountMapSheet,
@@ -14,6 +17,7 @@ import {
   type MapTab,
 } from '@/components/account-map/AccountMapSheet'
 import { CostsWarnings } from '@/components/account-map/CostsWarnings'
+import { ProjectionControls } from '@/components/account-map/ProjectionControls'
 import { accountMapNodeTypes } from '@/components/account-map/nodeTypes'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,16 +28,39 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { buildAccountMap } from '@/domain/accountMap'
+import {
+  DEFAULT_PROJECTION_HORIZON_YEARS,
+  MAX_PROJECTION_HORIZON_YEARS,
+  MIN_PROJECTION_HORIZON_YEARS,
+  parseProjectionHorizonYears,
+  runProjection,
+  type ProjectionResult,
+} from '@/domain/projection'
+import { buildProjectionInput } from '@/domain/projectionInput'
 
 export function AccountMapView() {
   const { snapshot } = useSnapshot()
   const [panelOpen, setPanelOpen] = useState(true)
   const [tab, setTab] = useState<MapTab>('accounts')
   const [selection, setSelection] = useState<MapSelection>(null)
+  const [horizon, setHorizon] = useState(String(DEFAULT_PROJECTION_HORIZON_YEARS))
+  const [horizonError, setHorizonError] = useState<string | null>(null)
+  const [projectionError, setProjectionError] = useState<string | null>(null)
+  const [projection, setProjection] = useState<ProjectionResult | null>(null)
+  const [showProjected, setShowProjected] = useState(true)
+
+  const projectionOverlay = useMemo((): ProjectionOverlay | null => {
+    return projection && showProjected
+      ? {
+          horizonYears: projection.horizonYears,
+          endBalances: projection.endBalances,
+        }
+      : null
+  }, [projection, showProjected])
 
   const flow = useMemo(
-    () => toReactFlowElements(buildAccountMap(snapshot)),
-    [snapshot],
+    () => toReactFlowElements(buildAccountMap(snapshot), projectionOverlay),
+    [snapshot, projectionOverlay],
   )
 
   const isEmpty = !flow.nodes.some(
@@ -46,6 +73,35 @@ export function AccountMapView() {
     setTab(nextTab)
     setSelection(nextSelection)
   }, [])
+
+  const handleHorizonChange = useCallback((value: string) => {
+    setHorizon(value)
+    setHorizonError(null)
+    setProjectionError(null)
+  }, [])
+
+  const handleRunProjection = useCallback(() => {
+    const horizonYears = parseProjectionHorizonYears(horizon)
+    if (horizonYears === null) {
+      setHorizonError(
+        `Enter a whole number of years from ${MIN_PROJECTION_HORIZON_YEARS} to ${MAX_PROJECTION_HORIZON_YEARS}.`,
+      )
+      return
+    }
+
+    setHorizonError(null)
+    setProjectionError(null)
+    try {
+      setProjection(runProjection(buildProjectionInput(snapshot, horizonYears)))
+      setShowProjected(true)
+    } catch (error) {
+      setProjectionError(
+        error instanceof Error
+          ? error.message
+          : 'Could not run the projection.',
+      )
+    }
+  }, [horizon, snapshot])
 
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, clicked: Node) => {
@@ -100,6 +156,17 @@ export function AccountMapView() {
           <Button onClick={() => openPanel('accounts', null)}>Add account</Button>
         </div>
       </div>
+
+      <ProjectionControls
+        horizon={horizon}
+        onHorizonChange={handleHorizonChange}
+        error={horizonError}
+        projectionError={projectionError}
+        hasProjection={projection !== null}
+        showProjected={showProjected}
+        onShowProjectedChange={setShowProjected}
+        onRun={handleRunProjection}
+      />
 
       <CostsWarnings
         onChooseFundingAccount={() => openPanel('costs', null)}
