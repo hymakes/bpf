@@ -2,8 +2,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSnapshot } from '@/app/SnapshotContext'
 import { SetupQuestionnaire } from '@/components/setup/SetupQuestionnaire'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { applyDefaultAges, applySetupAnswers } from '@/domain/setup'
+import { applySetupAnswers } from '@/domain/setup'
 
 const sectionItems: Record<string, string> = {
   'current-age': 'currentAge',
@@ -27,25 +26,15 @@ export function SetupView() {
     navigate('/dashboard')
   }
 
-  function skipSetup() {
-    completeSetup(applyDefaultAges(snapshot))
-    navigate('/dashboard')
-  }
-
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge variant="neutral">Every question is optional</Badge>
-          <h1 className="mt-3 text-3xl">Guided setup</h1>
-          <p className="mt-3 max-w-2xl">
-            Add as much detail as you want now. Skipped questions keep their
-            saved or neutral values, and you can reopen setup from the dashboard.
-          </p>
-        </div>
-        <Button type="button" variant="neutral" onClick={skipSetup}>
-          Skip setup
-        </Button>
+      <div>
+        <Badge variant="neutral">Every question is optional</Badge>
+        <h1 className="mt-3 text-3xl">Guided setup</h1>
+        <p className="mt-3 max-w-2xl">
+          Add as much detail as you want now. Skipped questions keep their saved
+          or neutral values, and you can reopen setup from the dashboard.
+        </p>
       </div>
 
       <SetupQuestionnaire

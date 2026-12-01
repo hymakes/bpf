@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '@/App'
+import { SETUP_SECTIONS } from '@/app/setupForm'
 import { STORAGE_KEY, saveSnapshot } from '@/data/storage'
 import { EMERGENCY_FUND_ID } from '@/domain/constants'
 import { createEmptySnapshot } from '@/domain/snapshot'
@@ -59,6 +60,12 @@ function completeSeed(): Snapshot {
 async function advance(user: ReturnType<typeof userEvent.setup>, steps = 1) {
   for (let step = 0; step < steps; step += 1) {
     await user.click(screen.getByRole('button', { name: /^next$/i }))
+  }
+}
+
+async function skipAll(user: ReturnType<typeof userEvent.setup>) {
+  for (let step = 0; step < SETUP_SECTIONS.length; step += 1) {
+    await user.click(screen.getByRole('button', { name: /^skip$/i }))
   }
 }
 
@@ -149,7 +156,7 @@ describe('guided setup and dashboard', () => {
     const user = userEvent.setup()
     renderApp('/setup')
 
-    await user.click(screen.getByRole('button', { name: /skip setup/i }))
+    await skipAll(user)
     expect(
       await screen.findByRole('heading', { name: /^dashboard$/i }),
     ).toBeInTheDocument()
@@ -164,12 +171,12 @@ describe('guided setup and dashboard', () => {
     expect(screen.getByLabelText('Current age')).toHaveValue(25)
     expect(screen.getByLabelText('Retirement age')).toHaveValue(65)
 
-    await user.click(screen.getByRole('button', { name: /skip setup/i }))
+    await skipAll(user)
     expect(storedSnapshot().profile.currentAge).toBe(25)
     expect(storedSnapshot().profile.retirementAge).toBe(65)
   })
 
-  it('preserves the saved plan and resets ages when setup is skipped', async () => {
+  it('preserves the saved plan when every question is skipped', async () => {
     const seed = seedSnapshot((snapshot) => {
       snapshot.profile.currentAge = 32
       snapshot.profile.lastReviewAt = '2026-01-20T12:00:00.000Z'
@@ -200,10 +207,10 @@ describe('guided setup and dashboard', () => {
     renderApp('/setup')
 
     expect(screen.getByLabelText('Current age')).toHaveValue(32)
-    await user.click(screen.getByRole('button', { name: /skip setup/i }))
+    await skipAll(user)
 
     const stored = storedSnapshot()
-    expect(stored.profile.currentAge).toBe(25)
+    expect(stored.profile.currentAge).toBe(32)
     expect(stored.profile.retirementAge).toBe(65)
     expect(stored.budget.housing).toBe(seed.budget.housing)
     expect(stored.savingsGoals).toEqual(seed.savingsGoals)

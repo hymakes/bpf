@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '@/App'
+import { SETUP_SECTIONS } from '@/app/setupForm'
 import { STORAGE_KEY } from '@/data/storage'
 
 function renderApp(initialPath = '/') {
@@ -15,6 +16,12 @@ function renderApp(initialPath = '/') {
 
 function mainNav() {
   return within(screen.getByRole('navigation', { name: /main/i }))
+}
+
+async function skipAll(user: ReturnType<typeof userEvent.setup>) {
+  for (let step = 0; step < SETUP_SECTIONS.length; step += 1) {
+    await user.click(screen.getByRole('button', { name: /^skip$/i }))
+  }
 }
 
 describe('routed walking skeleton', () => {
@@ -36,7 +43,7 @@ describe('routed walking skeleton', () => {
       screen.getByRole('heading', { name: /guided setup/i }),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /skip setup/i }))
+    await skipAll(user)
 
     expect(
       screen.getByRole('heading', { name: /^dashboard$/i }),
@@ -93,7 +100,7 @@ describe('routed walking skeleton', () => {
     const firstRender = renderApp('/')
 
     await user.click(screen.getByRole('button', { name: /start planning/i }))
-    await user.click(screen.getByRole('button', { name: /skip setup/i }))
+    await skipAll(user)
     screen.getByRole('heading', { name: /^dashboard$/i })
 
     firstRender.unmount()
