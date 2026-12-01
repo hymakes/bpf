@@ -99,12 +99,15 @@ function readInteger(
   return value
 }
 
+export const DEFAULT_CURRENT_AGE = 25
+export const DEFAULT_RETIREMENT_AGE = 65
+
 export function createEmptySnapshot(): Snapshot {
   return {
     schemaVersion: SCHEMA_VERSION,
     profile: {
-      currentAge: 25,
-      retirementAge: 65,
+      currentAge: DEFAULT_CURRENT_AGE,
+      retirementAge: DEFAULT_RETIREMENT_AGE,
       inflationRate: 0.025,
       includeInflation: true,
       includeOngoingTransfers: false,

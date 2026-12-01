@@ -3,7 +3,7 @@ import { useSnapshot } from '@/app/SnapshotContext'
 import { SetupQuestionnaire } from '@/components/setup/SetupQuestionnaire'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { applySetupAnswers } from '@/domain/setup'
+import { applyDefaultAges, applySetupAnswers } from '@/domain/setup'
 
 const sectionItems: Record<string, string> = {
   'current-age': 'currentAge',
@@ -28,7 +28,7 @@ export function SetupView() {
   }
 
   function skipSetup() {
-    completeSetup(snapshot)
+    completeSetup(applyDefaultAges(snapshot))
     navigate('/dashboard')
   }
 

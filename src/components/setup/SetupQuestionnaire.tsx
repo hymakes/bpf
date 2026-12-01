@@ -193,7 +193,7 @@ export function SetupQuestionnaire({
           ) : null}
         </div>
         <AnsweredMarker name="currentAge" />
-        <StepActions />
+        <StepActions skipDisabled={currentAgeError !== null} />
       </QuestionnaireItem>
 
       <QuestionnaireItem
@@ -222,7 +222,7 @@ export function SetupQuestionnaire({
           ) : null}
         </div>
         <AnsweredMarker name="retirementAge" />
-        <StepActions />
+        <StepActions skipDisabled={retirementAgeError !== null} />
       </QuestionnaireItem>
 
       <QuestionnaireItem
@@ -514,11 +514,17 @@ function AnsweredMarker({ name }: { name: string }) {
   )
 }
 
-function StepActions({ final = false }: { final?: boolean }) {
+function StepActions({
+  final = false,
+  skipDisabled = false,
+}: {
+  final?: boolean
+  skipDisabled?: boolean
+}) {
   return (
     <QuestionnaireActions>
       <QuestionnairePrevious />
-      <QuestionnaireSkip />
+      <QuestionnaireSkip disabled={skipDisabled} />
       {final ? (
         <QuestionnaireSubmit>Finish setup</QuestionnaireSubmit>
       ) : (

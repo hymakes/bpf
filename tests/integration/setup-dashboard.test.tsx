@@ -104,6 +104,7 @@ describe('guided setup and dashboard', () => {
     expect(
       screen.getByText(/age must be between 18 and 99/i),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^skip$/i })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: /^next$/i }))
 
@@ -131,6 +132,7 @@ describe('guided setup and dashboard', () => {
     expect(
       screen.getByText(/age must be between 18 and 99/i),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^skip$/i })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: /^next$/i }))
 
@@ -167,7 +169,7 @@ describe('guided setup and dashboard', () => {
     expect(storedSnapshot().profile.retirementAge).toBe(65)
   })
 
-  it('reopens saved setup data and preserves it when setup is skipped', async () => {
+  it('preserves the saved plan and resets ages when setup is skipped', async () => {
     const seed = seedSnapshot((snapshot) => {
       snapshot.profile.currentAge = 32
       snapshot.profile.lastReviewAt = '2026-01-20T12:00:00.000Z'
@@ -201,6 +203,8 @@ describe('guided setup and dashboard', () => {
     await user.click(screen.getByRole('button', { name: /skip setup/i }))
 
     const stored = storedSnapshot()
+    expect(stored.profile.currentAge).toBe(25)
+    expect(stored.profile.retirementAge).toBe(65)
     expect(stored.budget.housing).toBe(seed.budget.housing)
     expect(stored.savingsGoals).toEqual(seed.savingsGoals)
     expect(stored.accounts).toEqual(seed.accounts)

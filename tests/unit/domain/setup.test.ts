@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMERGENCY_FUND_ID } from '@/domain/constants'
 import {
+  applyDefaultAges,
   applySetupAnswers,
   getAgeError,
   type SetupAnswers,
@@ -41,6 +42,23 @@ describe('getAgeError', () => {
 
   it('rejects fractional ages', () => {
     expect(getAgeError('25.5')).toMatch(/whole number/i)
+  })
+})
+
+describe('applyDefaultAges', () => {
+  it('resets both ages without changing the rest of the plan', () => {
+    const base = createEmptySnapshot()
+    base.profile.currentAge = 32
+    base.profile.retirementAge = 70
+    base.budget.housing = 1200
+
+    const snapshot = applyDefaultAges(base)
+
+    expect(snapshot.profile).toMatchObject({
+      currentAge: 25,
+      retirementAge: 65,
+    })
+    expect(snapshot.budget.housing).toBe(1200)
   })
 })
 

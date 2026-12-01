@@ -1,6 +1,10 @@
 import { getAccountType } from './accountTypes'
 import { createAccount } from './accounts'
 import { EMERGENCY_FUND_ID } from './constants'
+import {
+  DEFAULT_CURRENT_AGE,
+  DEFAULT_RETIREMENT_AGE,
+} from './snapshot'
 import type {
   Account,
   AccountTypeId,
@@ -61,6 +65,17 @@ export function markSetupComplete(
   return {
     ...snapshot,
     profile: { ...snapshot.profile, lastReviewAt: completedAt },
+  }
+}
+
+export function applyDefaultAges(snapshot: Snapshot): Snapshot {
+  return {
+    ...snapshot,
+    profile: {
+      ...snapshot.profile,
+      currentAge: DEFAULT_CURRENT_AGE,
+      retirementAge: DEFAULT_RETIREMENT_AGE,
+    },
   }
 }
 
