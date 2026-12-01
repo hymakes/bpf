@@ -23,6 +23,29 @@ describe('snapshot storage', () => {
     expect(loadSnapshot()).toEqual({ status: 'ok', snapshot })
   })
 
+  it('preserves the Costs included, funder, and previous funder across reload', () => {
+    const snapshot = createEmptySnapshot()
+    snapshot.accounts = [
+      {
+        id: 'checking',
+        name: 'Checking',
+        accountTypeId: 'cash',
+        balance: 1000,
+        annualRate: 0,
+        taxOnWithdrawal: false,
+      },
+    ]
+    snapshot.costs = {
+      included: false,
+      fundingAccountId: null,
+      previousFundingAccountId: 'checking',
+    }
+
+    saveSnapshot(snapshot)
+
+    expect(loadSnapshot()).toEqual({ status: 'ok', snapshot })
+  })
+
   it('reports an empty store explicitly', () => {
     expect(loadSnapshot()).toEqual({ status: 'empty' })
   })

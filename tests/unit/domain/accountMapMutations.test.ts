@@ -134,7 +134,7 @@ describe('account mutations', () => {
     expect(next.costs).toEqual({
       included: true,
       fundingAccountId: null,
-      previousFundingAccountId: 'savings',
+      previousFundingAccountId: null,
     })
     expect(next.accounts.map((a) => a.id)).toEqual(['savings'])
 

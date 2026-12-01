@@ -32,15 +32,18 @@ export interface BudgetSlice {
   color: string
 }
 
-export function getMonthlyCosts(budget: Budget): number {
+export function monthlyCosts(budget: Budget): number {
   return BUDGET_CATEGORIES.reduce(
     (total, category) => total + budget[category.key],
     0,
   )
 }
 
+/** @deprecated Use `monthlyCosts`. */
+export const getMonthlyCosts = monthlyCosts
+
 export function getBudgetSlices(budget: Budget): BudgetSlice[] {
-  const total = getMonthlyCosts(budget)
+  const total = monthlyCosts(budget)
 
   return BUDGET_CATEGORIES.map((category) => {
     const share = total > 0 ? budget[category.key] / total : 0

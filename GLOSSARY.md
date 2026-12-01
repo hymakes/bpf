@@ -84,6 +84,10 @@ _Avoid_: Salary, revenue, income node
 A sink that receives a **Transfer** from a cash **Account**, representing **Monthly Costs** leaving the user's cash. It has no balance and no rate of return.
 _Avoid_: Expense node, spending node
 
+**Costs Funding Account**:
+The single cash or savings **Account** that pays **Monthly Costs** through the derived **Costs** transfer. Investment Accounts cannot fund Costs.
+_Avoid_: Expense account, spending source
+
 **Transfer**:
 A directed monthly amount of money moved from an **Income** or **Account** to an **Account**. The same amount repeats each month of a **Projection**.
 _Avoid_: Edge, payment, transaction

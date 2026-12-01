@@ -13,6 +13,9 @@ export interface SnapshotContextValue {
   addTransfer: (transfer: Transfer) => void
   updateTransfer: (id: string, patch: Partial<Transfer>) => void
   deleteTransfer: (id: string) => void
+  setCostsFundingAccount: (accountId: string | null) => void
+  deleteCostsNode: () => void
+  restoreCostsNode: () => void
   completeSetup: (snapshot: Snapshot) => void
 }
 

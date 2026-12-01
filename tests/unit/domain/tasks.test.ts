@@ -25,6 +25,7 @@ function completeSnapshot(): Snapshot {
     account('checking', 'cash'),
     account('brokerage', 'brokerage'),
   ]
+  snapshot.costs.fundingAccountId = 'checking'
   return snapshot
 }
 
@@ -102,6 +103,50 @@ describe('deriveTasks', () => {
     ]
 
     expect(taskIds(snapshot)).not.toContain('add-cash-account')
+  })
+
+  it('asks to choose a Costs Funding Account when funded Cash exists but Costs is unfunded', () => {
+    const snapshot = completeSnapshot()
+    snapshot.costs.fundingAccountId = null
+
+    expect(deriveTasks(snapshot, NOW)).toContainEqual({
+      id: 'choose-costs-funding-account',
+      label: 'Choose a Costs Funding Account',
+      href: '/map',
+    })
+
+    snapshot.costs.fundingAccountId = 'checking'
+    expect(taskIds(snapshot)).not.toContain('choose-costs-funding-account')
+  })
+
+  it('does not ask to choose a funder when Monthly Costs are zero', () => {
+    const snapshot = completeSnapshot()
+    snapshot.costs.fundingAccountId = null
+    snapshot.budget.housing = 0
+
+    expect(taskIds(snapshot)).not.toContain('choose-costs-funding-account')
+  })
+
+  it('asks to restore a deleted Costs node until it is restored', () => {
+    const snapshot = completeSnapshot()
+    snapshot.costs = {
+      included: false,
+      fundingAccountId: null,
+      previousFundingAccountId: 'checking',
+    }
+
+    expect(deriveTasks(snapshot, NOW)).toContainEqual({
+      id: 'restore-costs-node',
+      label: 'Restore the Costs node',
+      href: '/map',
+    })
+
+    snapshot.costs = {
+      included: true,
+      fundingAccountId: 'checking',
+      previousFundingAccountId: null,
+    }
+    expect(taskIds(snapshot)).not.toContain('restore-costs-node')
   })
 
   it('does not treat an unknown account type as a cash account', () => {

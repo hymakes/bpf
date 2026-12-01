@@ -13,10 +13,11 @@ import { getIncomeOverAllocationWarnings } from '@/domain/accountMap'
 import type { Transfer, TransferEndpoint } from '@/domain/types'
 import { formatCurrency, formatMonthly } from '@/lib/format'
 import { AccountForm } from './AccountForm'
+import { CostsPanel } from './CostsPanel'
 import { IncomeForm } from './IncomeForm'
 import { TransferForm } from './TransferForm'
 
-export type MapTab = 'accounts' | 'income' | 'transfers'
+export type MapTab = 'accounts' | 'income' | 'transfers' | 'costs'
 
 export type MapSelection =
   | { kind: 'account'; id: string }
@@ -106,7 +107,7 @@ export function AccountMapSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
-      <SheetContent>
+      <SheetContent className="sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Financial graph</SheetTitle>
           <SheetDescription>
@@ -123,13 +124,14 @@ export function AccountMapSheet({
             onTabChange((value as MapTab) ?? 'accounts')
           }}
         >
-          <TabsList className="shrink-0">
+          <TabsList className="shrink-0 flex-wrap">
             <TabsTrigger value="accounts">Accounts</TabsTrigger>
             <TabsTrigger value="income">Income</TabsTrigger>
             <TabsTrigger value="transfers">Transfers</TabsTrigger>
+            <TabsTrigger value="costs">Costs</TabsTrigger>
           </TabsList>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2 pb-2">
             <TabsContent value="accounts">
               <AccountForm account={selectedAccount} />
 
@@ -150,6 +152,10 @@ export function AccountMapSheet({
                   ))
                 )}
               </section>
+            </TabsContent>
+
+            <TabsContent value="costs">
+              <CostsPanel />
             </TabsContent>
 
             <TabsContent value="income">

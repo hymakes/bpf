@@ -13,6 +13,7 @@ import {
   type MapSelection,
   type MapTab,
 } from '@/components/account-map/AccountMapSheet'
+import { CostsWarnings } from '@/components/account-map/CostsWarnings'
 import { accountMapNodeTypes } from '@/components/account-map/nodeTypes'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,7 +36,9 @@ export function AccountMapView() {
     [snapshot],
   )
 
-  const isEmpty = flow.nodes.length === 0
+  const isEmpty = !flow.nodes.some(
+    (node) => node.type === 'account' || node.type === 'income',
+  )
   const layoutKey = flow.nodes.map((node) => node.id).join('|')
 
   const openPanel = useCallback((nextTab: MapTab, nextSelection: MapSelection) => {
@@ -48,6 +51,10 @@ export function AccountMapView() {
     (_event: React.MouseEvent, clicked: Node) => {
       const data = clicked.data as Record<string, unknown>
 
+      if (clicked.type === 'costs') {
+        openPanel('costs', null)
+        return
+      }
       if (clicked.type === 'income' && typeof data.incomeId === 'string') {
         openPanel('income', { kind: 'income', id: data.incomeId })
         return
@@ -62,13 +69,16 @@ export function AccountMapView() {
   const handleEdgeClick = useCallback(
     (
       _event: React.MouseEvent,
-      edge: { data?: Record<string, unknown> },
+      edge: { id?: string; data?: Record<string, unknown> },
     ) => {
       const transferId = edge.data?.transferId
-      if (typeof transferId !== 'string') {
+      if (typeof transferId === 'string') {
+        openPanel('transfers', { kind: 'transfer', id: transferId })
         return
       }
-      openPanel('transfers', { kind: 'transfer', id: transferId })
+      if (edge.id === 'costs-edge') {
+        openPanel('costs', null)
+      }
     },
     [openPanel],
   )
@@ -91,6 +101,27 @@ export function AccountMapView() {
         </div>
       </div>
 
+      <CostsWarnings
+        onChooseFundingAccount={() => openPanel('costs', null)}
+      />
+
+      {isEmpty ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No accounts yet</EmptyTitle>
+            <EmptyDescription>
+              Add your first Account to see the graph. Income and Transfers are
+              edited in the side panel.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={() => openPanel('accounts', null)}>
+              Add first account
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : null}
+
       <div className="relative h-[560px] w-full border-2 border-border bg-secondary-background">
         <ReactFlow
           key={layoutKey}
@@ -108,27 +139,6 @@ export function AccountMapView() {
           <Background />
           <Controls showInteractive={false} />
         </ReactFlow>
-
-        {isEmpty ? (
-          <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="w-full max-w-lg">
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>No accounts yet</EmptyTitle>
-                  <EmptyDescription>
-                    Add your first Account to see the graph. Income and
-                    Transfers are edited in the side panel.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button onClick={() => openPanel('accounts', null)}>
-                    Add first account
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       <AccountMapSheet

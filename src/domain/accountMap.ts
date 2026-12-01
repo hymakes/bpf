@@ -1,5 +1,5 @@
 import { accountTypesById } from './accountTypes'
-import { getMonthlyCosts } from './budget'
+import { resolveCostsEdge } from './costs'
 import type {
   Account,
   AccountTypeCategory,
@@ -41,6 +41,8 @@ export interface AccountMapCostsNode {
   kind: 'costs'
   id: typeof COSTS_NODE_ID
   monthlyCosts: number
+  funded: boolean
+  fundingAccountName: string | null
 }
 
 export type AccountMapNode =
@@ -117,18 +119,16 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
     })
   }
 
-  const monthlyCosts = getMonthlyCosts(snapshot.budget)
-  const costsNodeIncluded =
-    snapshot.costs.included &&
-    (snapshot.accounts.length > 0 ||
-      snapshot.incomes.length > 0 ||
-      monthlyCosts > 0)
+  const costsEdge = resolveCostsEdge(snapshot)
+  const costsNodeIncluded = snapshot.costs.included
 
   if (costsNodeIncluded) {
     nodes.push({
       kind: 'costs',
       id: COSTS_NODE_ID,
-      monthlyCosts,
+      monthlyCosts: costsEdge.amount,
+      funded: costsEdge.exists,
+      fundingAccountName: costsEdge.funder?.name ?? null,
     })
   }
 
@@ -151,12 +151,12 @@ export function buildAccountMap(snapshot: Snapshot): AccountMapModel {
     })
   }
 
-  if (costsNodeIncluded && snapshot.costs.fundingAccountId) {
+  if (costsNodeIncluded && costsEdge.exists && costsEdge.funder) {
     edges.push({
       id: 'costs-edge',
-      source: accountNodeId(snapshot.costs.fundingAccountId),
+      source: accountNodeId(costsEdge.funder.id),
       target: COSTS_NODE_ID,
-      monthlyAmount: monthlyCosts,
+      monthlyAmount: costsEdge.amount,
       derived: true,
       transferId: null,
     })
@@ -330,15 +330,17 @@ export function updateAccount(
 
 export function deleteAccount(snapshot: Snapshot, id: string): Snapshot {
   const endpoint: TransferEndpoint = { kind: 'account', id }
-  // Costs-funder selection and restoration are owned by ticket 5. Here we
-  // only drop dangling references so the snapshot stays valid; no new funder
-  // is ever auto-selected.
-  const costs = { ...snapshot.costs }
+  // Deleting the Costs Funding Account clears the funder and any remembered
+  // funder. Another cash Account is never auto-selected.
+  let costs = snapshot.costs
   if (costs.fundingAccountId === id) {
-    costs.fundingAccountId = null
-  }
-  if (costs.previousFundingAccountId === id) {
-    costs.previousFundingAccountId = null
+    costs = {
+      ...costs,
+      fundingAccountId: null,
+      previousFundingAccountId: null,
+    }
+  } else if (costs.previousFundingAccountId === id) {
+    costs = { ...costs, previousFundingAccountId: null }
   }
 
   return {

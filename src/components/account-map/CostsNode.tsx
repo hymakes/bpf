@@ -10,9 +10,19 @@ export function CostsNode({ data }: NodeProps<CostsFlowNode>) {
       <Handle type="target" position={Position.Left} />
       <GraphNodeCard
         title="Monthly Costs"
-        badge={<Badge variant="neutral">Costs</Badge>}
+        className={data.funded ? undefined : 'border-dashed'}
+        badge={
+          <Badge variant={data.funded ? 'neutral' : 'destructive'}>
+            {data.funded ? 'Costs' : 'Unfunded'}
+          </Badge>
+        }
       >
         <p className="font-heading">{formatMonthly(data.monthlyCosts)}</p>
+        <p className="mt-1">
+          {data.funded && data.fundingAccountName !== null
+            ? `Paid from ${data.fundingAccountName}`
+            : 'No funding Account chosen.'}
+        </p>
       </GraphNodeCard>
     </div>
   )

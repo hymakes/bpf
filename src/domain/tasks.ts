@@ -1,5 +1,6 @@
 import { accountTypesById } from './accountTypes'
-import { getMonthlyCosts } from './budget'
+import { monthlyCosts } from './budget'
+import { resolveCostsEdge } from './costs'
 import type { Snapshot } from './types'
 
 export const REVIEW_DUE_AFTER_DAYS = 30
@@ -27,7 +28,7 @@ export function isReviewDue(lastReviewAt: string | null, now: Date): boolean {
 
 export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
   const tasks: DerivedTask[] = []
-  const monthlyCosts = getMonthlyCosts(snapshot.budget)
+  const costs = monthlyCosts(snapshot.budget)
 
   if (snapshot.profile.currentAge === null) {
     tasks.push({
@@ -37,7 +38,7 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
     })
   }
 
-  if (monthlyCosts === 0) {
+  if (costs === 0) {
     tasks.push({
       id: 'add-monthly-costs',
       label: 'Add monthly costs',
@@ -59,11 +60,25 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
     })
   }
 
-  if (monthlyCosts > 0 && !hasCashAccount) {
+  if (costs > 0 && !hasCashAccount) {
     tasks.push({
       id: 'add-cash-account',
       label: 'Add a cash or savings account',
       href: '/setup?section=accounts',
+    })
+  }
+
+  if (!snapshot.costs.included) {
+    tasks.push({
+      id: 'restore-costs-node',
+      label: 'Restore the Costs node',
+      href: '/map',
+    })
+  } else if (costs > 0 && hasCashAccount && !resolveCostsEdge(snapshot).exists) {
+    tasks.push({
+      id: 'choose-costs-funding-account',
+      label: 'Choose a Costs Funding Account',
+      href: '/map',
     })
   }
 

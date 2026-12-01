@@ -62,7 +62,11 @@ describe('toReactFlowElements', () => {
       category: 'cash',
       balance: 2500,
     })
-    expect(flow.nodes[3].data).toMatchObject({ monthlyCosts: 1500 })
+    expect(flow.nodes[3].data).toMatchObject({
+      monthlyCosts: 1500,
+      funded: true,
+      fundingAccountName: 'Checking',
+    })
 
     expect(flow.edges).toEqual([
       expect.objectContaining({
@@ -80,6 +84,21 @@ describe('toReactFlowElements', () => {
         data: { monthlyAmount: 1500, derived: true, transferId: null },
       }),
     ])
+  })
+
+  it('marks an unfunded Costs node and draws no Costs edge', () => {
+    const snapshot = populatedSnapshot()
+    snapshot.costs.fundingAccountId = null
+
+    const flow = toReactFlowElements(buildAccountMap(snapshot))
+    const costs = flow.nodes.find((node) => node.id === 'costs')
+
+    expect(costs?.data).toMatchObject({
+      monthlyCosts: 1500,
+      funded: false,
+      fundingAccountName: null,
+    })
+    expect(flow.edges.map((edge) => edge.id)).not.toContain('costs-edge')
   })
 
   it('lays out layers left to right and rows in insertion order', () => {

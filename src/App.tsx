@@ -22,6 +22,11 @@ import {
   updateIncome as updateIncomeInSnapshot,
   updateTransfer as updateTransferInSnapshot,
 } from '@/domain/accountMap'
+import {
+  deleteCostsNode as deleteCostsNodeFromSnapshot,
+  restoreCostsNode as restoreCostsNodeInSnapshot,
+  setCostsFundingAccount as setCostsFundingAccountInSnapshot,
+} from '@/domain/costs'
 import { markSetupComplete } from '@/domain/setup'
 import type {
   Account,
@@ -153,6 +158,21 @@ export default function App() {
     [mutate],
   )
 
+  const setCostsFundingAccount = useCallback(
+    (accountId: string | null) => {
+      mutate((current) => setCostsFundingAccountInSnapshot(current, accountId))
+    },
+    [mutate],
+  )
+
+  const deleteCostsNode = useCallback(() => {
+    mutate((current) => deleteCostsNodeFromSnapshot(current))
+  }, [mutate])
+
+  const restoreCostsNode = useCallback(() => {
+    mutate((current) => restoreCostsNodeInSnapshot(current))
+  }, [mutate])
+
   const completeSetup = useCallback(
     (nextSnapshot: Snapshot) => {
       if (state.status !== 'ready') {
@@ -198,6 +218,9 @@ export default function App() {
         addTransfer,
         updateTransfer,
         deleteTransfer,
+        setCostsFundingAccount,
+        deleteCostsNode,
+        restoreCostsNode,
         completeSetup,
       }}
     >

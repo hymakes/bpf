@@ -126,10 +126,18 @@ describe('buildAccountMap', () => {
     expect(model.edges.map((edge) => edge.id)).not.toContain('costs-edge')
   })
 
-  it('draws nothing for an empty snapshot with a zero budget', () => {
+  it('keeps the Costs node for an empty snapshot while Costs is included', () => {
     const model = buildAccountMap(createEmptySnapshot())
 
-    expect(model.nodes).toEqual([])
+    expect(model.nodes).toEqual([
+      {
+        kind: 'costs',
+        id: 'costs',
+        monthlyCosts: 0,
+        funded: false,
+        fundingAccountName: null,
+      },
+    ])
     expect(model.edges).toEqual([])
   })
 
@@ -140,7 +148,13 @@ describe('buildAccountMap', () => {
     const model = buildAccountMap(snapshot)
 
     expect(model.nodes).toEqual([
-      { kind: 'costs', id: 'costs', monthlyCosts: 900 },
+      {
+        kind: 'costs',
+        id: 'costs',
+        monthlyCosts: 900,
+        funded: false,
+        fundingAccountName: null,
+      },
     ])
   })
 })

@@ -29,6 +29,8 @@ export interface AccountNodeData extends Record<string, unknown> {
 
 export interface CostsNodeData extends Record<string, unknown> {
   monthlyCosts: number
+  funded: boolean
+  fundingAccountName: string | null
 }
 
 export type IncomeFlowNode = Node<IncomeNodeData, 'income'>
@@ -87,7 +89,11 @@ function flowNode(node: AccountMapNode, position: { x: number; y: number }) {
     id: node.id,
     type: 'costs',
     position,
-    data: { monthlyCosts: node.monthlyCosts },
+    data: {
+      monthlyCosts: node.monthlyCosts,
+      funded: node.funded,
+      fundingAccountName: node.fundingAccountName,
+    },
   } satisfies CostsFlowNode
 }
 
