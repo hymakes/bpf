@@ -33,6 +33,27 @@ export interface SetupAnswers {
   accounts: SetupAccountAnswer[]
 }
 
+export const MIN_AGE = 18
+export const MAX_AGE = 99
+
+export function getAgeError(value: string): string | null {
+  const text = value.trim()
+  if (text.length === 0) {
+    return null
+  }
+
+  const age = Number(text)
+  if (!Number.isInteger(age)) {
+    return `Age must be a whole number between ${MIN_AGE} and ${MAX_AGE}.`
+  }
+
+  if (age < MIN_AGE || age > MAX_AGE) {
+    return `Age must be between ${MIN_AGE} and ${MAX_AGE}.`
+  }
+
+  return null
+}
+
 export function markSetupComplete(
   snapshot: Snapshot,
   completedAt: string,

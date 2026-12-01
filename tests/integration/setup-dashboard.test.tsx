@@ -93,6 +93,56 @@ describe('guided setup and dashboard', () => {
     ).toBe('')
   })
 
+  it('blocks invalid ages and shows an error', async () => {
+    const user = userEvent.setup()
+    renderApp('/setup')
+
+    const currentAge = screen.getByLabelText('Current age')
+    await user.clear(currentAge)
+    await user.type(currentAge, '17')
+
+    expect(
+      screen.getByText(/age must be between 18 and 99/i),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^next$/i }))
+
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    )
+    expect(
+      screen.getByRole('group', { name: /^current age$/i }),
+    ).toBeInTheDocument()
+
+    await user.clear(currentAge)
+    await user.type(currentAge, '18')
+    await user.click(screen.getByRole('button', { name: /^next$/i }))
+
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    )
+
+    const retirementAge = screen.getByLabelText('Retirement age')
+    await user.clear(retirementAge)
+    await user.type(retirementAge, '100')
+
+    expect(
+      screen.getByText(/age must be between 18 and 99/i),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^next$/i }))
+
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    )
+    expect(
+      screen.getByRole('group', { name: /^retirement age$/i }),
+    ).toBeInTheDocument()
+  })
+
   it('persists skip-all and reopens setup with the defaults intact', async () => {
     const user = userEvent.setup()
     renderApp('/setup')

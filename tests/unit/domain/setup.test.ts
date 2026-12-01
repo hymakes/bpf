@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { EMERGENCY_FUND_ID } from '@/domain/constants'
-import { applySetupAnswers, type SetupAnswers } from '@/domain/setup'
+import {
+  applySetupAnswers,
+  getAgeError,
+  type SetupAnswers,
+} from '@/domain/setup'
 import { createEmptySnapshot, validateSnapshot } from '@/domain/snapshot'
 
 function answers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
@@ -21,6 +25,24 @@ function answers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
     ...overrides,
   }
 }
+
+describe('getAgeError', () => {
+  it('accepts ages from 18 to 99 and blank values', () => {
+    for (const value of ['18', '25', '99', '']) {
+      expect(getAgeError(value)).toBeNull()
+    }
+  })
+
+  it('rejects ages outside 18 to 99', () => {
+    expect(getAgeError('17')).toMatch(/between 18 and 99/i)
+    expect(getAgeError('100')).toMatch(/between 18 and 99/i)
+    expect(getAgeError('-1')).toMatch(/between 18 and 99/i)
+  })
+
+  it('rejects fractional ages', () => {
+    expect(getAgeError('25.5')).toMatch(/whole number/i)
+  })
+})
 
 describe('applySetupAnswers', () => {
   it('applies profile, budget, goal, and account answers', () => {

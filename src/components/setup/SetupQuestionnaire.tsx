@@ -8,7 +8,7 @@ import {
 } from '@/app/setupForm'
 import { accountTypes, DEFAULT_ACCOUNT_TYPE_ID } from '@/domain/accountTypes'
 import { BUDGET_CATEGORIES } from '@/domain/budget'
-import type { SetupAnswers } from '@/domain/setup'
+import { getAgeError, type SetupAnswers } from '@/domain/setup'
 import type { Snapshot } from '@/domain/types'
 import { createId } from '@/lib/id'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -19,6 +19,7 @@ import {
   Questionnaire,
   QuestionnaireActions,
   QuestionnaireDescription,
+  QuestionnaireError,
   QuestionnaireInput,
   QuestionnaireItem,
   QuestionnaireNext,
@@ -89,6 +90,16 @@ export function SetupQuestionnaire({
     createEmptySetupStatuses,
   )
   const [currentAgeTouched, setCurrentAgeTouched] = useState(false)
+  const [currentAgeValue, setCurrentAgeValue] = useState(
+    snapshot.profile.currentAge === null
+      ? ''
+      : String(snapshot.profile.currentAge),
+  )
+  const [retirementAgeValue, setRetirementAgeValue] = useState(
+    String(snapshot.profile.retirementAge),
+  )
+  const currentAgeError = getAgeError(currentAgeValue)
+  const retirementAgeError = getAgeError(retirementAgeValue)
 
   function setStatus(section: SetupSection, status: SetupSectionStatuses[SetupSection]) {
     setStatuses((current) =>
@@ -155,6 +166,7 @@ export function SetupQuestionnaire({
       <QuestionnaireItem
         name="currentAge"
         multiple
+        invalid={currentAgeError !== null}
         onStatusChange={(status) => setStatus('currentAge', status)}
       >
         <QuestionnaireTitle>Current age</QuestionnaireTitle>
@@ -167,11 +179,18 @@ export function SetupQuestionnaire({
           <QuestionnaireInput
             id="setup-current-age"
             type="number"
-            min="0"
+            min="18"
+            max="99"
             step="1"
-            defaultValue={snapshot.profile.currentAge ?? ''}
-            onChange={() => setCurrentAgeTouched(true)}
+            value={currentAgeValue}
+            onChange={(event) => {
+              setCurrentAgeTouched(true)
+              setCurrentAgeValue(event.target.value)
+            }}
           />
+          {currentAgeError ? (
+            <QuestionnaireError>{currentAgeError}</QuestionnaireError>
+          ) : null}
         </div>
         <AnsweredMarker name="currentAge" />
         <StepActions />
@@ -180,6 +199,7 @@ export function SetupQuestionnaire({
       <QuestionnaireItem
         name="retirementAge"
         multiple
+        invalid={retirementAgeError !== null}
         onStatusChange={(status) => setStatus('retirementAge', status)}
       >
         <QuestionnaireTitle>Retirement age</QuestionnaireTitle>
@@ -191,10 +211,15 @@ export function SetupQuestionnaire({
           <QuestionnaireInput
             id="setup-retirement-age"
             type="number"
-            min="0"
+            min="18"
+            max="99"
             step="1"
-            defaultValue={snapshot.profile.retirementAge}
+            value={retirementAgeValue}
+            onChange={(event) => setRetirementAgeValue(event.target.value)}
           />
+          {retirementAgeError ? (
+            <QuestionnaireError>{retirementAgeError}</QuestionnaireError>
+          ) : null}
         </div>
         <AnsweredMarker name="retirementAge" />
         <StepActions />
