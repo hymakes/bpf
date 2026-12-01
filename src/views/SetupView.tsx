@@ -1,46 +1,60 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSnapshot } from '@/app/SnapshotContext'
+import { SetupQuestionnaire } from '@/components/setup/SetupQuestionnaire'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { applySetupAnswers } from '@/domain/setup'
+
+const sectionItems: Record<string, string> = {
+  'current-age': 'currentAge',
+  budget: 'budget',
+  'monthly-costs': 'budget',
+  'savings-goals': 'savingsGoals',
+  accounts: 'accounts',
+  review: 'review',
+}
 
 export function SetupView() {
-  const { completeSetupSkip } = useSnapshot()
+  const { snapshot, completeSetup } = useSnapshot()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const section = searchParams.get('section')
+  const defaultItem =
+    (section ? sectionItems[section] : undefined) ?? 'currentAge'
+
+  function finishSetup(answers: Parameters<typeof applySetupAnswers>[1]) {
+    completeSetup(
+      applySetupAnswers(snapshot, answers, new Date().toISOString()),
+    )
+    navigate('/dashboard')
+  }
+
+  function skipSetup() {
+    completeSetup(snapshot)
+    navigate('/dashboard')
+  }
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div>
-        <Badge variant="neutral">Placeholder</Badge>
-        <h1 className="mt-3 text-3xl">Guided setup</h1>
-        <p className="mt-3">
-          The full questionnaire arrives in the next slice. Skipping now keeps
-          the neutral defaults, marks the plan as reviewed today, and opens the
-          dashboard.
-        </p>
+    <div className="max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Badge variant="neutral">Every question is optional</Badge>
+          <h1 className="mt-3 text-3xl">Guided setup</h1>
+          <p className="mt-3 max-w-2xl">
+            Add as much detail as you want now. Skipped questions keep their
+            saved or neutral values, and you can reopen setup from the dashboard.
+          </p>
+        </div>
+        <Button type="button" variant="neutral" onClick={skipSetup}>
+          Skip setup
+        </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2 className="text-xl">Start with neutral defaults</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p>
-            No accounts, no savings goals, and zero in every budget category.
-            You can add them from the dashboard and account map.
-          </p>
-          <Button
-            onClick={() => {
-              completeSetupSkip()
-              navigate('/dashboard')
-            }}
-          >
-            Skip setup
-          </Button>
-        </CardContent>
-      </Card>
+      <SetupQuestionnaire
+        snapshot={snapshot}
+        defaultItem={defaultItem}
+        onComplete={finishSetup}
+      />
     </div>
   )
 }

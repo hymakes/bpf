@@ -119,6 +119,6 @@ describe('routed walking skeleton', () => {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
 
-    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(5)
+    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(3)
   })
 })

@@ -65,18 +65,21 @@ export default function App() {
     [state],
   )
 
-  const completeSetupSkip = useCallback(() => {
-    if (state.status !== 'ready') {
-      return
-    }
+  const completeSetup = useCallback(
+    (nextSnapshot: Snapshot) => {
+      if (state.status !== 'ready') {
+        return
+      }
 
-    const completed = markSetupComplete(
-      state.snapshot,
-      new Date().toISOString(),
-    )
-    saveSnapshot(completed)
-    setState({ status: 'ready', snapshot: completed, hasSavedPlan: true })
-  }, [state])
+      const completed = markSetupComplete(
+        nextSnapshot,
+        new Date().toISOString(),
+      )
+      saveSnapshot(completed)
+      setState({ status: 'ready', snapshot: completed, hasSavedPlan: true })
+    },
+    [state],
+  )
 
   if (state.status === 'error') {
     return (
@@ -100,7 +103,7 @@ export default function App() {
         snapshot: state.snapshot,
         hasSavedPlan: state.hasSavedPlan,
         addAccount,
-        completeSetupSkip,
+        completeSetup,
       }}
     >
       <AppShell>

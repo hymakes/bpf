@@ -5,7 +5,7 @@ export interface SnapshotContextValue {
   snapshot: Snapshot
   hasSavedPlan: boolean
   addAccount: (account: Account) => void
-  completeSetupSkip: () => void
+  completeSetup: (snapshot: Snapshot) => void
 }
 
 export const SnapshotContext = createContext<SnapshotContextValue | null>(null)
