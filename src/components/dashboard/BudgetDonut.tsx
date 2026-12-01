@@ -96,7 +96,7 @@ export function BudgetDonut({ budget }: { budget: Budget }) {
               {slices.map((slice) => (
                 <Progress
                   key={slice.key}
-                  value={slice.share * 100}
+                  value={slice.percent}
                   aria-label={`${slice.label} share`}
                 >
                   <ProgressLabel>{slice.label}</ProgressLabel>

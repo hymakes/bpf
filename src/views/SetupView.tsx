@@ -23,9 +23,7 @@ export function SetupView() {
     (section ? sectionItems[section] : undefined) ?? 'currentAge'
 
   function finishSetup(answers: Parameters<typeof applySetupAnswers>[1]) {
-    completeSetup(
-      applySetupAnswers(snapshot, answers, new Date().toISOString()),
-    )
+    completeSetup(applySetupAnswers(snapshot, answers))
     navigate('/dashboard')
   }
 

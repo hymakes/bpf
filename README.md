@@ -8,7 +8,7 @@ layer in `src/domain/` is pure TypeScript and never imports React or ReactFlow.
 
 ## Stack
 
-- React 18 + Vite + TypeScript
+- React 19 + Vite + TypeScript
 - Tailwind CSS v4 with the Neobrutalism component setup
 - Vitest + Testing Library + jsdom
 

@@ -113,7 +113,6 @@ function buildAccounts(
 export function applySetupAnswers(
   snapshot: Snapshot,
   answers: SetupAnswers,
-  completedAt: string,
 ): Snapshot {
   const savingsGoals: SavingsGoal[] = answers.goals.map((goal) => ({
     id: goal.id,
@@ -123,7 +122,7 @@ export function applySetupAnswers(
     targetDate: goal.targetDate,
   }))
 
-  const next: Snapshot = {
+  return {
     ...snapshot,
     profile: {
       ...snapshot.profile,
@@ -136,6 +135,4 @@ export function applySetupAnswers(
     savingsGoals,
     priorityOrder: syncPriorityOrder(snapshot.priorityOrder, savingsGoals),
   }
-
-  return markSetupComplete(next, completedAt)
 }

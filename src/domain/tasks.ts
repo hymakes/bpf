@@ -46,8 +46,7 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
   }
 
   const accountCategories = snapshot.accounts.map(
-    (account) =>
-      accountTypesById.get(account.accountTypeId)?.category ?? 'cash',
+    (account) => accountTypesById.get(account.accountTypeId)?.category,
   )
   const hasInvestmentAccount = accountCategories.includes('investment')
   const hasCashAccount = accountCategories.includes('cash')
@@ -56,7 +55,7 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
     tasks.push({
       id: 'add-investment-account',
       label: 'Add an investment account',
-      href: '/setup?section=accounts&kind=investment',
+      href: '/setup?section=accounts',
     })
   }
 
@@ -64,7 +63,7 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
     tasks.push({
       id: 'add-cash-account',
       label: 'Add a cash or savings account',
-      href: '/setup?section=accounts&kind=cash',
+      href: '/setup?section=accounts',
     })
   }
 
@@ -73,7 +72,7 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
       tasks.push({
         id: `complete-goal-${goal.id}`,
         label: `Complete the target for ${goal.name}`,
-        href: `/setup?section=savings-goals&goal=${encodeURIComponent(goal.id)}`,
+        href: '/setup?section=savings-goals',
       })
     }
   }

@@ -3,8 +3,6 @@ import { EMERGENCY_FUND_ID } from '@/domain/constants'
 import { applySetupAnswers, type SetupAnswers } from '@/domain/setup'
 import { createEmptySnapshot, validateSnapshot } from '@/domain/snapshot'
 
-const completedAt = '2026-01-31T12:00:00.000Z'
-
 function answers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
   return {
     currentAge: 34,
@@ -25,7 +23,7 @@ function answers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
 }
 
 describe('applySetupAnswers', () => {
-  it('applies profile, budget, goal, and account answers and marks the review', () => {
+  it('applies profile, budget, goal, and account answers', () => {
     const snapshot = applySetupAnswers(
       createEmptySnapshot(),
       answers({
@@ -47,14 +45,13 @@ describe('applySetupAnswers', () => {
           },
         ],
       }),
-      completedAt,
     )
 
     expect(snapshot.profile).toMatchObject({
       currentAge: 34,
       retirementAge: 67,
       emergencyTargetMonths: 6,
-      lastReviewAt: completedAt,
+      lastReviewAt: null,
     })
     expect(snapshot.budget.housing).toBe(1200)
     expect(snapshot.savingsGoals).toHaveLength(1)
@@ -128,7 +125,6 @@ describe('applySetupAnswers', () => {
           },
         ],
       }),
-      completedAt,
     )
 
     expect(snapshot.accounts[0]).toMatchObject({

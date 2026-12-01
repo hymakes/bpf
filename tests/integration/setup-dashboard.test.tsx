@@ -276,6 +276,56 @@ describe('guided setup and dashboard', () => {
     ).toBe('')
   })
 
+  it('opens the accounts and savings-goal sections from their tasks', async () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 25
+      snapshot.profile.lastReviewAt = '2026-01-20T12:00:00.000Z'
+      snapshot.budget.housing = 1000
+      snapshot.accounts = [
+        {
+          id: 'checking',
+          name: 'Checking',
+          accountTypeId: 'cash',
+          balance: 1000,
+          annualRate: 0,
+          taxOnWithdrawal: false,
+        },
+      ]
+      snapshot.savingsGoals = [
+        {
+          id: 'bike',
+          name: 'New bike',
+          targetAmount: null,
+          currentSaved: 0,
+          targetDate: null,
+        },
+      ]
+      snapshot.priorityOrder = [EMERGENCY_FUND_ID, 'bike']
+    })
+
+    const user = userEvent.setup()
+    const firstRender = renderApp('/dashboard')
+
+    await user.click(
+      screen.getByRole('link', { name: /add an investment account/i }),
+    )
+
+    expect(
+      await screen.findByRole('group', { name: /^accounts$/i }),
+    ).toBeInTheDocument()
+
+    firstRender.unmount()
+    renderApp('/dashboard')
+
+    await user.click(
+      screen.getByRole('link', { name: /complete the target for new bike/i }),
+    )
+
+    expect(
+      await screen.findByRole('group', { name: /^savings goals$/i }),
+    ).toBeInTheDocument()
+  })
+
   it('keeps the placeholders labelled and shows the task and budget sections', () => {
     completeSeed()
     renderApp('/dashboard')

@@ -76,7 +76,7 @@ describe('deriveTasks', () => {
     expect(deriveTasks(snapshot, NOW)).toContainEqual({
       id: 'add-investment-account',
       label: 'Add an investment account',
-      href: '/setup?section=accounts&kind=investment',
+      href: '/setup?section=accounts',
     })
   })
 
@@ -87,7 +87,7 @@ describe('deriveTasks', () => {
     expect(deriveTasks(snapshot, NOW)).toContainEqual({
       id: 'add-cash-account',
       label: 'Add a cash or savings account',
-      href: '/setup?section=accounts&kind=cash',
+      href: '/setup?section=accounts',
     })
 
     snapshot.budget.housing = 0
@@ -102,6 +102,15 @@ describe('deriveTasks', () => {
     ]
 
     expect(taskIds(snapshot)).not.toContain('add-cash-account')
+  })
+
+  it('does not treat an unknown account type as a cash account', () => {
+    const snapshot = completeSnapshot()
+    snapshot.accounts = [account('legacy', 'unknown-type')]
+
+    expect(taskIds(snapshot)).toEqual(
+      expect.arrayContaining(['add-investment-account', 'add-cash-account']),
+    )
   })
 
   it('adds one task for each Savings Goal missing a target', () => {
@@ -127,7 +136,7 @@ describe('deriveTasks', () => {
     expect(deriveTasks(snapshot, NOW)).toContainEqual({
       id: 'complete-goal-bike',
       label: 'Complete the target for New bike',
-      href: '/setup?section=savings-goals&goal=bike',
+      href: '/setup?section=savings-goals',
     })
     expect(taskIds(snapshot)).not.toContain('complete-goal-house')
   })

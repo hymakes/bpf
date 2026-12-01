@@ -28,6 +28,7 @@ export interface BudgetSlice {
   label: string
   value: number
   share: number
+  percent: number
   color: string
 }
 
@@ -41,11 +42,16 @@ export function getMonthlyCosts(budget: Budget): number {
 export function getBudgetSlices(budget: Budget): BudgetSlice[] {
   const total = getMonthlyCosts(budget)
 
-  return BUDGET_CATEGORIES.map((category) => ({
-    key: category.key,
-    label: category.label,
-    value: budget[category.key],
-    share: total > 0 ? budget[category.key] / total : 0,
-    color: category.color,
-  }))
+  return BUDGET_CATEGORIES.map((category) => {
+    const share = total > 0 ? budget[category.key] / total : 0
+
+    return {
+      key: category.key,
+      label: category.label,
+      value: budget[category.key],
+      share,
+      percent: share * 100,
+      color: category.color,
+    }
+  })
 }

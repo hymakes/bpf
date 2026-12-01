@@ -34,6 +34,7 @@ describe('getBudgetSlices', () => {
     expect(slices.find((slice) => slice.key === 'housing')).toMatchObject({
       value: 1200,
       share: 1200 / 2100,
+      percent: (1200 / 2100) * 100,
     })
   })
 
@@ -47,9 +48,11 @@ describe('getBudgetSlices', () => {
       subscriptions: 0,
     })
 
-    expect(slices.every((slice) => slice.value === 0 && slice.share === 0)).toBe(
-      true,
-    )
+    expect(
+      slices.every(
+        (slice) => slice.value === 0 && slice.share === 0 && slice.percent === 0,
+      ),
+    ).toBe(true)
     expect(getMonthlyCosts(budget)).toBe(2100)
   })
 })
