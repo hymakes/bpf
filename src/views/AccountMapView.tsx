@@ -17,6 +17,7 @@ import {
   type MapTab,
 } from '@/components/account-map/AccountMapSheet'
 import { CostsWarnings } from '@/components/account-map/CostsWarnings'
+import { ProjectionBreakdownTable } from '@/components/account-map/ProjectionBreakdownTable'
 import { ProjectionControls } from '@/components/account-map/ProjectionControls'
 import { accountMapNodeTypes } from '@/components/account-map/nodeTypes'
 import { Button } from '@/components/ui/button'
@@ -207,6 +208,10 @@ export function AccountMapView() {
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
+
+      {projection !== null ? (
+        <ProjectionBreakdownTable result={projection} />
+      ) : null}
 
       <AccountMapSheet
         open={panelOpen}

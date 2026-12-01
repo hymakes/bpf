@@ -61,6 +61,7 @@ export interface ProjectionMonthRow {
 
 export interface ProjectionAccountMonth extends ProjectionMonthRow {
   accountId: string
+  accountName: string
 }
 
 export interface ProjectionResult {
@@ -281,6 +282,7 @@ export function runProjection(input: ProjectionInput): ProjectionResult {
 
       accountMonths.push({
         accountId: account.id,
+        accountName: account.name,
         monthIndex,
         year: calendar.year,
         month: calendar.month,

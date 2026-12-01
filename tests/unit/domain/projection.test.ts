@@ -418,6 +418,7 @@ describe('runProjection determinism and rounding', () => {
     expect(result.accountMonths.slice(0, 2)).toEqual([
       {
         accountId: 'a',
+        accountName: 'A',
         monthIndex: 1,
         year: 2026,
         month: 1,
@@ -429,6 +430,7 @@ describe('runProjection determinism and rounding', () => {
       },
       {
         accountId: 'b',
+        accountName: 'B',
         monthIndex: 1,
         year: 2026,
         month: 1,
