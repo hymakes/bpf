@@ -3,6 +3,7 @@ import {
   buildRetirementPlanInput,
   effectiveRetirementIncomeTarget,
   eligibleOngoingTransfers,
+  liveRetirementIncomeTarget,
   retirementIncomeTargetAtAge,
   runRetirementProjection,
   startingPortfolio,
@@ -153,6 +154,21 @@ describe('runRetirementProjection growth', () => {
     )
 
     expect(result.years.map((year) => year.age)).toEqual([99, 100])
+  })
+})
+
+describe('liveRetirementIncomeTarget', () => {
+  it('is Monthly Costs × 12 even when a saved target exists', () => {
+    const snapshot = snapshotWith((current) => {
+      current.budget.housing = 1000
+      current.profile.retirementIncomeTarget = 50000
+    })
+
+    expect(liveRetirementIncomeTarget(snapshot)).toBe(12000)
+  })
+
+  it('is zero when Monthly Costs are zero', () => {
+    expect(liveRetirementIncomeTarget(createEmptySnapshot())).toBe(0)
   })
 })
 
@@ -350,6 +366,18 @@ describe('eligibleOngoingTransfers', () => {
           'investment-to-cash',
           { kind: 'account', id: 'brokerage' },
           { kind: 'account', id: 'checking' },
+        ),
+        transfer(
+          'zero-amount',
+          { kind: 'income', id: 'salary' },
+          { kind: 'account', id: 'brokerage' },
+          0,
+        ),
+        transfer(
+          'negative-amount',
+          { kind: 'income', id: 'salary' },
+          { kind: 'account', id: 'brokerage' },
+          -100,
         ),
       ]
     })

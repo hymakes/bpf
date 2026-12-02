@@ -97,35 +97,47 @@ export function startingPortfolio(snapshot: Snapshot): number {
   )
 }
 
-export function effectiveRetirementIncomeTarget(snapshot: Snapshot): number {
-  const saved = snapshot.profile.retirementIncomeTarget
-  if (saved > 0) {
-    return saved
-  }
-
+/**
+ * The live default in today's dollars: Monthly Costs × 12 when Monthly Costs
+ * exist. This is used while the saved Retirement Income Target is zero.
+ */
+export function liveRetirementIncomeTarget(snapshot: Snapshot): number {
   const costs = monthlyCosts(snapshot.budget)
   return costs > 0 ? costs * 12 : 0
+}
+
+export function effectiveRetirementIncomeTarget(snapshot: Snapshot): number {
+  const saved = snapshot.profile.retirementIncomeTarget
+  return saved > 0 ? saved : liveRetirementIncomeTarget(snapshot)
+}
+
+function touchesInvestmentAccount(
+  transfer: Pick<RetirementTransferInput, 'source' | 'destination'>,
+  investmentIds: Set<string>,
+): boolean {
+  return (
+    (transfer.source.kind === 'account' &&
+      investmentIds.has(transfer.source.id)) ||
+    (transfer.destination.kind === 'account' &&
+      investmentIds.has(transfer.destination.id))
+  )
 }
 
 /**
  * Transfers that can change the retirement portfolio: either endpoint is an
  * Investment Account. Cash-to-cash, Income-to-cash, and Costs flows are
- * excluded.
+ * excluded, as are Transfers that move no money.
  */
 export function eligibleOngoingTransfers(snapshot: Snapshot): Transfer[] {
   const investmentIds = new Set(
     investmentAccounts(snapshot).map((account) => account.id),
   )
 
-  return snapshot.transfers.filter((transfer) => {
-    const sourceIsInvestment =
-      transfer.source.kind === 'account' &&
-      investmentIds.has(transfer.source.id)
-    const destinationIsInvestment =
-      transfer.destination.kind === 'account' &&
-      investmentIds.has(transfer.destination.id)
-    return sourceIsInvestment || destinationIsInvestment
-  })
+  return snapshot.transfers.filter(
+    (transfer) =>
+      transfer.monthlyAmount > 0 &&
+      touchesInvestmentAccount(transfer, investmentIds),
+  )
 }
 
 export function buildRetirementPlanInput(
@@ -365,15 +377,9 @@ export function runRetirementProjection(
   )
   const investmentIds = new Set(accountsById.keys())
   const transfers = input.includeOngoingTransfers
-    ? input.transfers.filter((transfer) => {
-        const sourceIsInvestment =
-          transfer.source.kind === 'account' &&
-          investmentIds.has(transfer.source.id)
-        const destinationIsInvestment =
-          transfer.destination.kind === 'account' &&
-          investmentIds.has(transfer.destination.id)
-        return sourceIsInvestment || destinationIsInvestment
-      })
+    ? input.transfers.filter((transfer) =>
+        touchesInvestmentAccount(transfer, investmentIds),
+      )
     : []
 
   const sumBalances = () =>

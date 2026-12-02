@@ -36,6 +36,7 @@ import {
   effectiveRetirementIncomeTarget,
   eligibleOngoingTransfers,
   investmentAccounts,
+  liveRetirementIncomeTarget,
   MAX_CURRENT_AGE,
   MAX_RETIREMENT_AGE,
   MIN_CURRENT_AGE,
@@ -137,7 +138,8 @@ export function RetirementPlannerView() {
 
   const investments = investmentAccounts(snapshot)
   const eligibleTransfers = eligibleOngoingTransfers(snapshot)
-  const liveTarget = effectiveRetirementIncomeTarget(snapshot)
+  const liveDefaultTarget = liveRetirementIncomeTarget(snapshot)
+  const fallbackTarget = effectiveRetirementIncomeTarget(snapshot)
 
   const currentAge = parseNumber(fields.currentAge)
   const retirementAge = parseNumber(fields.retirementAge)
@@ -213,7 +215,8 @@ export function RetirementPlannerView() {
   const finalYear = projection?.years.find((year) => year.age === 100)
   const effectiveTarget = projection
     ? projection.retirementIncomeTarget
-    : liveTarget
+    : fallbackTarget
+  const savedTarget = snapshot.profile.retirementIncomeTarget
 
   function setField(key: keyof PlannerFields, value: string) {
     setFields((previous) => ({ ...previous, [key]: value }))
@@ -226,7 +229,12 @@ export function RetirementPlannerView() {
       return
     }
     const parsed = parseNumber(value)
-    if (parsed !== null && Number.isInteger(parsed)) {
+    if (
+      parsed !== null &&
+      Number.isInteger(parsed) &&
+      parsed >= MIN_CURRENT_AGE &&
+      parsed <= MAX_CURRENT_AGE
+    ) {
       updateProfile({ currentAge: parsed })
     }
   }
@@ -234,7 +242,18 @@ export function RetirementPlannerView() {
   function handleRetirementAgeChange(value: string) {
     setField('retirementAge', value)
     const parsed = parseNumber(value)
-    if (parsed !== null && Number.isInteger(parsed)) {
+    const currentAgeIsValid =
+      currentAge === null ||
+      (Number.isInteger(currentAge) &&
+        currentAge >= MIN_CURRENT_AGE &&
+        currentAge <= MAX_CURRENT_AGE)
+    if (
+      parsed !== null &&
+      Number.isInteger(parsed) &&
+      parsed <= MAX_RETIREMENT_AGE &&
+      currentAgeIsValid &&
+      (currentAge === null || parsed > currentAge)
+    ) {
       updateProfile({ retirementAge: parsed })
     }
   }
@@ -468,7 +487,9 @@ export function RetirementPlannerView() {
                 min={0}
                 step={100}
                 inputMode="decimal"
-                placeholder={liveTarget > 0 ? String(liveTarget) : '0'}
+                placeholder={
+                  liveDefaultTarget > 0 ? String(liveDefaultTarget) : '0'
+                }
                 value={fields.retirementIncomeTarget}
                 onChange={(event) => handleTargetChange(event.target.value)}
                 aria-invalid={targetError !== null}
@@ -486,9 +507,13 @@ export function RetirementPlannerView() {
                 id="retirement-income-target-help"
                 className="text-xs font-base"
               >
-                {liveTarget > 0
-                  ? `Live default from Monthly Costs: ${formatCurrency(liveTarget)}/yr. Clear the field to use it.`
-                  : 'Add Monthly Costs in Setup to create a live default.'}
+                {savedTarget > 0
+                  ? liveDefaultTarget > 0
+                    ? `Saved target. Clear the field to use the live default from Monthly Costs: ${formatCurrency(liveDefaultTarget)}/yr.`
+                    : 'Saved target. Add Monthly Costs in Setup to create a live default.'
+                  : liveDefaultTarget > 0
+                    ? `Using the live default from Monthly Costs: ${formatCurrency(liveDefaultTarget)}/yr.`
+                    : 'Add Monthly Costs in Setup to create a live default.'}
               </p>
             </div>
 
@@ -559,6 +584,29 @@ export function RetirementPlannerView() {
                   <dt className="text-xs font-heading">At age 100</dt>
                   <dd className="text-lg">
                     {formatCurrency(finalYear?.startingPortfolio ?? 0)}
+                  </dd>
+                </div>
+              </dl>
+
+              <dl className="grid gap-3 rounded-base border-2 border-border p-3 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs font-heading">
+                    Gross withdrawal (age {projection.retirementAge})
+                  </dt>
+                  <dd className="text-lg">
+                    {formatCurrency(retirementYear?.grossWithdrawal ?? 0)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-heading">Withdrawal tax</dt>
+                  <dd className="text-lg">
+                    {formatCurrency(retirementYear?.tax ?? 0)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-heading">Net retirement income</dt>
+                  <dd className="text-lg">
+                    {formatCurrency(retirementYear?.netIncome ?? 0)}
                   </dd>
                 </div>
               </dl>

@@ -117,6 +117,11 @@ describe('retirement planner', () => {
     ).toBeGreaterThan(0)
     expect(screen.getAllByText('$10,000').length).toBeGreaterThan(0)
     expect(screen.queryByText('$15,000')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/gross withdrawal \(age 65\)/i),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/withdrawal tax/i).length).toBeGreaterThan(0)
+    expect(screen.getByText(/net retirement income/i)).toBeInTheDocument()
 
     expect(
       screen.getByRole('heading', { name: /portfolio projection/i }),
@@ -140,7 +145,7 @@ describe('retirement planner', () => {
     expect(inputValue(/retirement income target/i)).toBe('')
     expect(target).toHaveAttribute('placeholder', '12000')
     expect(
-      screen.getByText(/live default from monthly costs: \$12,000\/yr/i),
+      screen.getByText(/using the live default from monthly costs: \$12,000\/yr/i),
     ).toBeInTheDocument()
     expect(screen.getAllByText(/\$12,000\/yr/i).length).toBeGreaterThan(0)
 
@@ -151,12 +156,23 @@ describe('retirement planner', () => {
     expect(
       screen.getByText(/effective retirement income target/i),
     ).toHaveTextContent(/\$50,000\/yr/i)
+    expect(
+      screen.getByText(
+        /saved target.*live default from monthly costs: \$12,000\/yr/i,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/live default from monthly costs: \$50,000\/yr/i),
+    ).not.toBeInTheDocument()
 
     await user.clear(target)
 
     expect(storedSnapshot().profile.retirementIncomeTarget).toBe(0)
     expect(inputValue(/retirement income target/i)).toBe('')
     expect(target).toHaveAttribute('placeholder', '12000')
+    expect(
+      screen.getByText(/using the live default from monthly costs: \$12,000\/yr/i),
+    ).toBeInTheDocument()
 
     firstRender.unmount()
     renderRetirement()
@@ -189,6 +205,7 @@ describe('retirement planner', () => {
     expect(
       screen.getByRole('heading', { name: /projection paused/i }),
     ).toBeInTheDocument()
+    expect(storedSnapshot().profile.currentAge).toBeNull()
 
     await user.clear(currentAge)
     await user.type(currentAge, '25')
@@ -206,6 +223,7 @@ describe('retirement planner', () => {
     expect(
       screen.queryByRole('heading', { name: /portfolio projection/i }),
     ).not.toBeInTheDocument()
+    expect(storedSnapshot().profile.retirementAge).toBe(65)
 
     await user.clear(retirementAge)
     await user.type(retirementAge, '101')
@@ -216,6 +234,7 @@ describe('retirement planner', () => {
     expect(
       screen.queryByRole('heading', { name: /portfolio projection/i }),
     ).not.toBeInTheDocument()
+    expect(storedSnapshot().profile.retirementAge).toBe(65)
 
     firstRender.unmount()
     seedSnapshot((snapshot) => {
