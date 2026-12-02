@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
+  ableToRetireLabel,
   LONG_TERM_RATING_LABELS,
   NOT_ENOUGH_DATA_LABEL,
   readinessLabel,
@@ -71,6 +72,9 @@ export function LongTermRatingSummary({
           </Badge>
         </div>
       </div>
+      <p className="text-sm sm:col-span-2">
+        {ableToRetireLabel(summary.ableToRetireAge)}
+      </p>
     </div>
   )
 }

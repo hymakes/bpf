@@ -101,7 +101,7 @@ describe('routed walking skeleton', () => {
 
     await user.click(screen.getByRole('button', { name: /start planning/i }))
     await skipAll(user)
-    screen.getByRole('heading', { name: /^dashboard$/i })
+    await screen.findByRole('heading', { name: /^dashboard$/i })
 
     firstRender.unmount()
     renderApp('/')
@@ -109,7 +109,7 @@ describe('routed walking skeleton', () => {
     await user.click(screen.getByRole('button', { name: /start planning/i }))
 
     expect(
-      screen.getByRole('heading', { name: /^dashboard$/i }),
+      await screen.findByRole('heading', { name: /^dashboard$/i }),
     ).toBeInTheDocument()
   })
 

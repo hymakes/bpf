@@ -102,6 +102,12 @@ export interface ReadinessYear {
   targetAtAge: number
 }
 
+export interface PortfolioThresholdYear {
+  age: number
+  startingPortfolio: number
+  targetAtAge: number
+}
+
 export type LongTermRatingValue = 'on-track' | 'needs-attention' | 'at-risk'
 
 export type LongTermRatingResult =
@@ -299,6 +305,38 @@ export function retirementReadiness(
     }
     const target = includeInflation ? year.targetAtAge : effectiveTarget
     if (year.netIncome >= target) {
+      return year.age
+    }
+  }
+
+  return null
+}
+
+/**
+ * The first age at which the projected portfolio is large enough to fund the
+ * Retirement Income Target at the Withdrawal Rate: portfolio ≥ target ÷ rate.
+ * Unlike readiness, this scans accumulation years too, so it can fall before
+ * the desired retirement age. Returns null when the target or rate is missing
+ * or the portfolio never reaches the required amount by the end of the series.
+ */
+export function ableToRetireAge(
+  series: readonly PortfolioThresholdYear[],
+  effectiveTarget: number,
+  includeInflation: boolean,
+  withdrawalRate: number,
+  currentAge: number,
+): number | null {
+  if (effectiveTarget <= 0 || withdrawalRate <= 0) {
+    return null
+  }
+
+  for (const year of series) {
+    if (year.age < currentAge) {
+      continue
+    }
+    const target = includeInflation ? year.targetAtAge : effectiveTarget
+    const requiredPortfolio = target / withdrawalRate
+    if (year.startingPortfolio >= requiredPortfolio) {
       return year.age
     }
   }

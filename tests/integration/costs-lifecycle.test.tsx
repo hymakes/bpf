@@ -74,13 +74,15 @@ describe('Costs node lifecycle', () => {
     expect(screen.getByText(/no funding account chosen/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /^costs$/i }))
-    const sheet = screen.getByRole('dialog')
+    const sheet = await screen.findByRole('dialog')
     const funder = within(sheet).getByRole('combobox', {
       name: /costs funding account/i,
     })
 
     await user.click(funder)
-    expect(screen.getByRole('option', { name: /checking/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('option', { name: /checking/i }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /savings/i })).toBeInTheDocument()
     expect(
       screen.queryByRole('option', { name: /retirement/i }),

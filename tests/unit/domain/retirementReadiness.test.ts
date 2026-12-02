@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ableToRetireAge,
   longTermRating,
   missingRetirementInputs,
   retirementReadiness,
   retirementReadinessInputs,
+  type PortfolioThresholdYear,
   type ReadinessYear,
   type RetirementMissingInput,
 } from '@/domain/retirement'
@@ -92,6 +94,60 @@ describe('retirementReadiness', () => {
 
   it('returns null when the effective target is missing', () => {
     expect(retirementReadiness([year(65, 10_000, 10_000)], 0, false, 64)).toBeNull()
+  })
+})
+
+function thresholdYear(
+  age: number,
+  startingPortfolio: number,
+  targetAtAge: number,
+): PortfolioThresholdYear {
+  return { age, startingPortfolio, targetAtAge }
+}
+
+describe('ableToRetireAge', () => {
+  it('returns an accumulation age before retirement when the portfolio already funds the target', () => {
+    const series = [
+      thresholdYear(58, 200_000, 10_000),
+      thresholdYear(59, 260_000, 10_000),
+      thresholdYear(60, 300_000, 10_000),
+    ]
+
+    expect(ableToRetireAge(series, 10_000, false, 0.04, 58)).toBe(59)
+  })
+
+  it('returns the current age when the portfolio is already large enough', () => {
+    const series = [thresholdYear(64, 1_000_000, 10_000)]
+
+    expect(ableToRetireAge(series, 10_000, false, 0.04, 64)).toBe(64)
+  })
+
+  it('returns null when the portfolio never reaches the required amount', () => {
+    const series = [
+      thresholdYear(64, 100_000, 10_000),
+      thresholdYear(100, 240_000, 10_000),
+    ]
+
+    expect(ableToRetireAge(series, 10_000, false, 0.04, 64)).toBeNull()
+  })
+
+  it('uses the inflation-adjusted target when Include inflation is on', () => {
+    const series = [
+      thresholdYear(64, 900_000, 40_000),
+      thresholdYear(65, 1_050_000, 44_000),
+    ]
+
+    // Off: required stays 1,000,000, reached at 65.
+    expect(ableToRetireAge(series, 40_000, false, 0.04, 64)).toBe(65)
+    // On: required at 65 is 44,000 / 0.04 = 1,100,000, not reached.
+    expect(ableToRetireAge(series, 40_000, true, 0.04, 64)).toBeNull()
+  })
+
+  it('returns null when the withdrawal rate or target is missing', () => {
+    const series = [thresholdYear(64, 1_000_000, 10_000)]
+
+    expect(ableToRetireAge(series, 10_000, false, 0, 64)).toBeNull()
+    expect(ableToRetireAge(series, 0, false, 0.04, 64)).toBeNull()
   })
 })
 

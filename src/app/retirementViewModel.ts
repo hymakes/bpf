@@ -1,4 +1,5 @@
 import {
+  ableToRetireAge,
   buildRetirementPlanInput,
   effectiveRetirementIncomeTarget,
   longTermRating,
@@ -36,6 +37,7 @@ export type RetirementSummary =
       kind: 'rated'
       rating: LongTermRatingValue
       readiness: number | null
+      ableToRetireAge: number | null
       markerAge: number | null
       markerPortfolio: number | null
     }
@@ -46,6 +48,7 @@ export interface RetirementSummaryInput {
   projection: RetirementProjection | null
   effectiveTarget: number
   includeInflation: boolean
+  withdrawalRate: number
 }
 
 /**
@@ -68,6 +71,12 @@ export function readinessLabel(readiness: number | null): string {
   return readiness === null
     ? 'Not ready by age 100'
     : `Ready at age ${readiness}`
+}
+
+export function ableToRetireLabel(age: number | null): string {
+  return age === null
+    ? 'Portfolio never reaches the required amount by age 100'
+    : `Able to retire at age ${age}`
 }
 
 export function buildRetirementSummary(
@@ -102,17 +111,29 @@ export function buildRetirementSummary(
     return { kind: 'not-enough-data', missingInputs: rating.missingInputs }
   }
 
-  const markerPortfolio =
-    readiness === null
+  const ableAge = ableToRetireAge(
+    input.projection.years,
+    input.effectiveTarget,
+    input.includeInflation,
+    input.withdrawalRate,
+    input.projection.currentAge,
+  )
+  const ableYear =
+    ableAge === null
       ? null
-      : (input.projection.years.find((year) => year.age === readiness)
-          ?.startingPortfolio ?? null)
+      : (input.projection.years.find((year) => year.age === ableAge) ?? null)
+  const markerPortfolio =
+    ableYear === null || input.withdrawalRate <= 0
+      ? null
+      : (input.includeInflation ? ableYear.targetAtAge : input.effectiveTarget) /
+        input.withdrawalRate
 
   return {
     kind: 'rated',
     rating: rating.rating,
     readiness,
-    markerAge: readiness,
+    ableToRetireAge: ableAge,
+    markerAge: ableAge,
     markerPortfolio,
   }
 }
@@ -152,5 +173,6 @@ export function retirementSummaryFromSnapshot(
     projection,
     effectiveTarget: effectiveRetirementIncomeTarget(snapshot),
     includeInflation: snapshot.profile.includeInflation,
+    withdrawalRate: snapshot.profile.withdrawalRate,
   })
 }

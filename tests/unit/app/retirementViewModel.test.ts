@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ableToRetireLabel,
   buildRetirementChartData,
   buildRetirementSummary,
   readinessLabel,
@@ -90,7 +91,7 @@ describe('buildRetirementChartData', () => {
 })
 
 describe('buildRetirementSummary', () => {
-  it('marks the first ready age and rates the plan', () => {
+  it('marks the able-to-retire age and required portfolio, and rates the plan', () => {
     const projection = runRetirementProjection(
       plan({
         currentAge: 64,
@@ -116,17 +117,19 @@ describe('buildRetirementSummary', () => {
         projection,
         effectiveTarget: 10_000,
         includeInflation: false,
+        withdrawalRate: 0.04,
       }),
     ).toEqual({
       kind: 'rated',
       rating: 'on-track',
       readiness: 65,
-      markerAge: 65,
-      markerPortfolio: 1_000_000,
+      ableToRetireAge: 64,
+      markerAge: 64,
+      markerPortfolio: 250_000,
     })
   })
 
-  it('uses the portfolio at the readiness age for the chart marker', () => {
+  it('uses the required portfolio amount at the able-to-retire age for the chart marker', () => {
     const projection = runRetirementProjection(
       plan({
         currentAge: 64,
@@ -150,14 +153,16 @@ describe('buildRetirementSummary', () => {
       projection,
       effectiveTarget: 50_000,
       includeInflation: false,
+      withdrawalRate: 0.04,
     })
 
-    expect(summary).toMatchObject({ kind: 'rated', readiness: 68 })
-    if (summary.kind === 'rated') {
-      expect(summary.markerPortfolio).toBe(
-        projection.years.find((year) => year.age === 68)?.startingPortfolio,
-      )
-    }
+    expect(summary).toMatchObject({
+      kind: 'rated',
+      readiness: 68,
+      ableToRetireAge: 68,
+      markerAge: 68,
+      markerPortfolio: 1_250_000,
+    })
   })
 
   it('suppresses the rating when validation fails', () => {
@@ -168,6 +173,7 @@ describe('buildRetirementSummary', () => {
         projection: null,
         effectiveTarget: 10_000,
         includeInflation: false,
+        withdrawalRate: 0.04,
       }),
     ).toEqual({ kind: 'suppressed' })
   })
@@ -188,6 +194,7 @@ describe('buildRetirementSummary', () => {
         projection: null,
         effectiveTarget: 10_000,
         includeInflation: false,
+        withdrawalRate: 0.04,
       }),
     ).toEqual({ kind: 'not-enough-data', missingInputs })
   })
@@ -200,14 +207,24 @@ describe('readinessLabel', () => {
   })
 })
 
+describe('ableToRetireLabel', () => {
+  it('names the able-to-retire age or the never-reached case', () => {
+    expect(ableToRetireLabel(60)).toBe('Able to retire at age 60')
+    expect(ableToRetireLabel(null)).toBe(
+      'Portfolio never reaches the required amount by age 100',
+    )
+  })
+})
+
 describe('retirementSummaryFromSnapshot', () => {
-  it('rates an on-track plan and exposes the chart marker age and portfolio', () => {
+  it('rates an on-track plan and exposes the able-to-retire marker', () => {
     expect(retirementSummaryFromSnapshot(onTrackSnapshot())).toEqual({
       kind: 'rated',
       rating: 'on-track',
       readiness: 65,
-      markerAge: 65,
-      markerPortfolio: 1_000_000,
+      ableToRetireAge: 64,
+      markerAge: 64,
+      markerPortfolio: 250_000,
     })
   })
 
@@ -225,6 +242,7 @@ describe('retirementSummaryFromSnapshot', () => {
       kind: 'rated',
       rating: 'needs-attention',
       readiness: 68,
+      ableToRetireAge: 68,
     })
   })
 
@@ -242,6 +260,7 @@ describe('retirementSummaryFromSnapshot', () => {
       kind: 'rated',
       rating: 'at-risk',
       readiness: null,
+      ableToRetireAge: null,
       markerAge: null,
       markerPortfolio: null,
     })

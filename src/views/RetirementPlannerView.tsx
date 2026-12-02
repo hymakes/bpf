@@ -250,6 +250,7 @@ export function RetirementPlannerView() {
     projection,
     effectiveTarget: effectiveTargetForReadiness,
     includeInflation: snapshot.profile.includeInflation,
+    withdrawalRate: draftSnapshot.profile.withdrawalRate,
   })
   const readinessMarker =
     summary.kind === 'rated' &&

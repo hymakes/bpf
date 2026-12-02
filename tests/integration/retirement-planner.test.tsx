@@ -446,6 +446,9 @@ describe('retirement planner', () => {
     expect(
       within(projection).getAllByText('Ready at age 65').length,
     ).toBeGreaterThan(0)
+    expect(
+      within(projection).getByText('Able to retire at age 64'),
+    ).toBeInTheDocument()
   })
 
   it('rates readiness one year after retirement as Needs attention', () => {
