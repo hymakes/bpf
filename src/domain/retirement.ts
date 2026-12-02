@@ -1,0 +1,477 @@
+import { accountTypesById } from './accountTypes'
+import { monthlyCosts } from './budget'
+import { effectiveMonthlyRate } from './projection'
+import type { Account, Snapshot, Transfer, TransferEndpoint } from './types'
+
+export const MIN_CURRENT_AGE = 18
+export const MAX_CURRENT_AGE = 99
+export const MAX_RETIREMENT_AGE = 100
+
+const EPSILON = 1e-9
+
+export interface RetirementAccountInput {
+  id: string
+  name: string
+  startingBalance: number
+  annualRate: number
+  taxOnWithdrawal: boolean
+}
+
+export interface RetirementTransferInput {
+  source: TransferEndpoint
+  destination: TransferEndpoint
+  monthlyAmount: number
+}
+
+/**
+ * Normalized planner input. The math never reads a Snapshot directly so the
+ * same engine can serve the planner, chart, and later readiness selectors.
+ */
+export interface RetirementPlanInput {
+  accounts: RetirementAccountInput[]
+  transfers: RetirementTransferInput[]
+  currentAge: number | null
+  retirementAge: number
+  inflationRate: number
+  includeInflation: boolean
+  includeOngoingTransfers: boolean
+  withdrawalRate: number
+  effectiveWithdrawalTaxRate: number
+  /** The effective target in today's dollars. */
+  retirementIncomeTarget: number
+}
+
+export interface RetirementAccountYear {
+  accountId: string
+  accountName: string
+  startingBalance: number
+  grossWithdrawal: number
+  tax: number
+  netIncome: number
+  endingBalance: number
+}
+
+export interface RetirementYear {
+  age: number
+  startingPortfolio: number
+  grossWithdrawal: number
+  tax: number
+  netIncome: number
+  endingPortfolio: number
+  targetAtAge: number
+  perAccount: RetirementAccountYear[]
+}
+
+export interface RetirementProjection {
+  startingPortfolio: number
+  currentAge: number
+  retirementAge: number
+  /** The effective target in today's dollars. */
+  retirementIncomeTarget: number
+  years: RetirementYear[]
+}
+
+export interface RetirementAgeValidation {
+  valid: boolean
+  currentAge: string | null
+  retirementAge: string | null
+}
+
+interface WorkingAccount extends RetirementAccountInput {
+  balance: number
+  monthlyRate: number
+}
+
+function isInvestmentAccount(account: Account): boolean {
+  return accountTypesById.get(account.accountTypeId)?.category === 'investment'
+}
+
+export function investmentAccounts(snapshot: Snapshot): Account[] {
+  return snapshot.accounts.filter(isInvestmentAccount)
+}
+
+export function startingPortfolio(snapshot: Snapshot): number {
+  return investmentAccounts(snapshot).reduce(
+    (total, account) => total + account.balance,
+    0,
+  )
+}
+
+export function effectiveRetirementIncomeTarget(snapshot: Snapshot): number {
+  const saved = snapshot.profile.retirementIncomeTarget
+  if (saved > 0) {
+    return saved
+  }
+
+  const costs = monthlyCosts(snapshot.budget)
+  return costs > 0 ? costs * 12 : 0
+}
+
+/**
+ * Transfers that can change the retirement portfolio: either endpoint is an
+ * Investment Account. Cash-to-cash, Income-to-cash, and Costs flows are
+ * excluded.
+ */
+export function eligibleOngoingTransfers(snapshot: Snapshot): Transfer[] {
+  const investmentIds = new Set(
+    investmentAccounts(snapshot).map((account) => account.id),
+  )
+
+  return snapshot.transfers.filter((transfer) => {
+    const sourceIsInvestment =
+      transfer.source.kind === 'account' &&
+      investmentIds.has(transfer.source.id)
+    const destinationIsInvestment =
+      transfer.destination.kind === 'account' &&
+      investmentIds.has(transfer.destination.id)
+    return sourceIsInvestment || destinationIsInvestment
+  })
+}
+
+export function buildRetirementPlanInput(
+  snapshot: Snapshot,
+): RetirementPlanInput {
+  return {
+    accounts: investmentAccounts(snapshot).map((account) => ({
+      id: account.id,
+      name: account.name,
+      startingBalance: account.balance,
+      annualRate: account.annualRate,
+      taxOnWithdrawal: account.taxOnWithdrawal,
+    })),
+    transfers: snapshot.transfers.map((transfer) => ({
+      source: transfer.source,
+      destination: transfer.destination,
+      monthlyAmount: transfer.monthlyAmount,
+    })),
+    currentAge: snapshot.profile.currentAge,
+    retirementAge: snapshot.profile.retirementAge,
+    inflationRate: snapshot.profile.inflationRate,
+    includeInflation: snapshot.profile.includeInflation,
+    includeOngoingTransfers: snapshot.profile.includeOngoingTransfers,
+    withdrawalRate: snapshot.profile.withdrawalRate,
+    effectiveWithdrawalTaxRate:
+      snapshot.profile.effectiveWithdrawalTaxRate,
+    retirementIncomeTarget: effectiveRetirementIncomeTarget(snapshot),
+  }
+}
+
+export function retirementIncomeTargetAtAge(
+  target: number,
+  currentAge: number,
+  age: number,
+  inflationRate: number,
+  includeInflation: boolean,
+): number {
+  if (!includeInflation) {
+    return target
+  }
+  return target * (1 + inflationRate) ** (age - currentAge)
+}
+
+export function validateRetirementAges(
+  currentAge: number | null,
+  retirementAge: number | null,
+): RetirementAgeValidation {
+  let currentAgeError: string | null = null
+  if (currentAge === null) {
+    currentAgeError = 'Current age is required.'
+  } else if (!Number.isInteger(currentAge)) {
+    currentAgeError = 'Current age must be a whole number.'
+  } else if (currentAge < MIN_CURRENT_AGE || currentAge > MAX_CURRENT_AGE) {
+    currentAgeError = `Current age must be between ${MIN_CURRENT_AGE} and ${MAX_CURRENT_AGE}.`
+  }
+
+  let retirementAgeError: string | null = null
+  if (retirementAge === null) {
+    retirementAgeError = 'Retirement age is required.'
+  } else if (!Number.isInteger(retirementAge)) {
+    retirementAgeError = 'Retirement age must be a whole number.'
+  } else if (retirementAge > MAX_RETIREMENT_AGE) {
+    retirementAgeError = `Retirement age must be ${MAX_RETIREMENT_AGE} or less.`
+  } else if (
+    currentAgeError === null &&
+    currentAge !== null &&
+    retirementAge <= currentAge
+  ) {
+    retirementAgeError = `Retirement age must be at least ${currentAge + 1}.`
+  }
+
+  return {
+    valid: currentAgeError === null && retirementAgeError === null,
+    currentAge: currentAgeError,
+    retirementAge: retirementAgeError,
+  }
+}
+
+function assertValidPlan(input: RetirementPlanInput): void {
+  const ages = validateRetirementAges(input.currentAge, input.retirementAge)
+  if (!ages.valid) {
+    throw new Error(
+      ages.currentAge ?? ages.retirementAge ?? 'Invalid retirement ages',
+    )
+  }
+
+  for (const account of input.accounts) {
+    if (
+      !Number.isFinite(account.startingBalance) ||
+      !Number.isFinite(account.annualRate) ||
+      account.annualRate <= -1
+    ) {
+      throw new Error(`Account ${account.id} has invalid retirement inputs`)
+    }
+  }
+  if (!Number.isFinite(input.withdrawalRate) || input.withdrawalRate < 0) {
+    throw new Error('Withdrawal rate must be zero or more')
+  }
+  if (
+    !Number.isFinite(input.effectiveWithdrawalTaxRate) ||
+    input.effectiveWithdrawalTaxRate < 0
+  ) {
+    throw new Error('Effective withdrawal tax rate must be zero or more')
+  }
+}
+
+function applyTransfers(
+  accounts: WorkingAccount[],
+  accountsById: Map<string, WorkingAccount>,
+  transfers: RetirementTransferInput[],
+): void {
+  const deltas = new Map<string, number>()
+
+  for (const transfer of transfers) {
+    if (!Number.isFinite(transfer.monthlyAmount) || transfer.monthlyAmount <= 0) {
+      continue
+    }
+
+    if (transfer.source.kind === 'account') {
+      const source = accountsById.get(transfer.source.id)
+      if (source) {
+        deltas.set(
+          source.id,
+          (deltas.get(source.id) ?? 0) - transfer.monthlyAmount,
+        )
+      }
+    }
+
+    if (transfer.destination.kind === 'account') {
+      const destination = accountsById.get(transfer.destination.id)
+      if (destination) {
+        deltas.set(
+          destination.id,
+          (deltas.get(destination.id) ?? 0) + transfer.monthlyAmount,
+        )
+      }
+    }
+  }
+
+  for (const account of accounts) {
+    account.balance += deltas.get(account.id) ?? 0
+  }
+}
+
+function accumulateYear(
+  accounts: WorkingAccount[],
+  accountsById: Map<string, WorkingAccount>,
+  transfers: RetirementTransferInput[],
+): void {
+  for (let month = 0; month < 12; month += 1) {
+    for (const account of accounts) {
+      account.balance *= 1 + account.monthlyRate
+    }
+    applyTransfers(accounts, accountsById, transfers)
+  }
+}
+
+/**
+ * Draws equal dollar shares across Accounts with balances. When an Account
+ * cannot cover its share, its balance is taken and the shortfall is spread
+ * equally across the remaining funded Accounts. Each round exhausts at least
+ * one Account, so this terminates.
+ */
+function allocateWithdrawal(
+  accounts: WorkingAccount[],
+  target: number,
+): Map<string, number> {
+  const withdrawals = new Map(accounts.map((account) => [account.id, 0]))
+  let remaining = target
+  let eligible = accounts.filter((account) => account.balance > EPSILON)
+
+  while (remaining > EPSILON && eligible.length > 0) {
+    const share = remaining / eligible.length
+    const covered: WorkingAccount[] = []
+    let shortfall = 0
+
+    for (const account of eligible) {
+      if (account.balance >= share - EPSILON) {
+        const amount = Math.min(account.balance, share)
+        account.balance -= amount
+        withdrawals.set(
+          account.id,
+          (withdrawals.get(account.id) ?? 0) + amount,
+        )
+        covered.push(account)
+      } else {
+        shortfall += share - account.balance
+        withdrawals.set(
+          account.id,
+          (withdrawals.get(account.id) ?? 0) + account.balance,
+        )
+        account.balance = 0
+      }
+    }
+
+    if (shortfall <= EPSILON) {
+      remaining = 0
+    } else {
+      remaining = shortfall
+      eligible = covered.filter((account) => account.balance > EPSILON)
+    }
+  }
+
+  return withdrawals
+}
+
+function accountYear(
+  account: WorkingAccount,
+  grossWithdrawal: number,
+  tax: number,
+  endingBalance: number,
+): RetirementAccountYear {
+  return {
+    accountId: account.id,
+    accountName: account.name,
+    startingBalance: account.balance,
+    grossWithdrawal,
+    tax,
+    netIncome: grossWithdrawal - tax,
+    endingBalance,
+  }
+}
+
+export function runRetirementProjection(
+  input: RetirementPlanInput,
+): RetirementProjection {
+  assertValidPlan(input)
+
+  const currentAge = input.currentAge as number
+  const accounts: WorkingAccount[] = input.accounts.map((account) => ({
+    ...account,
+    balance: account.startingBalance,
+    monthlyRate: effectiveMonthlyRate(account.annualRate),
+  }))
+  const accountsById = new Map(
+    accounts.map((account) => [account.id, account]),
+  )
+  const investmentIds = new Set(accountsById.keys())
+  const transfers = input.includeOngoingTransfers
+    ? input.transfers.filter((transfer) => {
+        const sourceIsInvestment =
+          transfer.source.kind === 'account' &&
+          investmentIds.has(transfer.source.id)
+        const destinationIsInvestment =
+          transfer.destination.kind === 'account' &&
+          investmentIds.has(transfer.destination.id)
+        return sourceIsInvestment || destinationIsInvestment
+      })
+    : []
+
+  const sumBalances = () =>
+    accounts.reduce((total, account) => total + account.balance, 0)
+  const years: RetirementYear[] = []
+
+  for (let age = currentAge; age < input.retirementAge; age += 1) {
+    const startingValues = new Map(
+      accounts.map((account) => [account.id, account.balance]),
+    )
+    const startingPortfolio = sumBalances()
+
+    accumulateYear(accounts, accountsById, transfers)
+
+    const perAccount = accounts.map((account) => {
+      const startingBalance = startingValues.get(account.id) ?? 0
+      const row = accountYear(account, 0, 0, account.balance)
+      return { ...row, startingBalance }
+    })
+
+    years.push({
+      age,
+      startingPortfolio,
+      grossWithdrawal: 0,
+      tax: 0,
+      netIncome: 0,
+      endingPortfolio: sumBalances(),
+      targetAtAge: retirementIncomeTargetAtAge(
+        input.retirementIncomeTarget,
+        currentAge,
+        age,
+        input.inflationRate,
+        input.includeInflation,
+      ),
+      perAccount,
+    })
+  }
+
+  for (let age = input.retirementAge; age <= MAX_RETIREMENT_AGE; age += 1) {
+    const startingValues = new Map(
+      accounts.map((account) => [account.id, account.balance]),
+    )
+    const startingPortfolio = sumBalances()
+    const target = startingPortfolio * input.withdrawalRate
+    const withdrawals = allocateWithdrawal(accounts, target)
+
+    let grossWithdrawal = 0
+    let tax = 0
+    const perAccount: RetirementAccountYear[] = []
+
+    for (const account of accounts) {
+      const gross = withdrawals.get(account.id) ?? 0
+      const accountTax = account.taxOnWithdrawal
+        ? gross * input.effectiveWithdrawalTaxRate
+        : 0
+      grossWithdrawal += gross
+      tax += accountTax
+      const startingBalance = startingValues.get(account.id) ?? 0
+
+      account.balance *= 1 + account.annualRate
+
+      perAccount.push({
+        accountId: account.id,
+        accountName: account.name,
+        startingBalance,
+        grossWithdrawal: gross,
+        tax: accountTax,
+        netIncome: gross - accountTax,
+        endingBalance: account.balance,
+      })
+    }
+
+    years.push({
+      age,
+      startingPortfolio,
+      grossWithdrawal,
+      tax,
+      netIncome: grossWithdrawal - tax,
+      endingPortfolio: sumBalances(),
+      targetAtAge: retirementIncomeTargetAtAge(
+        input.retirementIncomeTarget,
+        currentAge,
+        age,
+        input.inflationRate,
+        input.includeInflation,
+      ),
+      perAccount,
+    })
+  }
+
+  return {
+    startingPortfolio: input.accounts.reduce(
+      (total, account) => total + account.startingBalance,
+      0,
+    ),
+    currentAge,
+    retirementAge: input.retirementAge,
+    retirementIncomeTarget: input.retirementIncomeTarget,
+    years,
+  }
+}

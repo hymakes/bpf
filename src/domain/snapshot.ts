@@ -1,5 +1,5 @@
 import { EMERGENCY_FUND_ID, SCHEMA_VERSION } from './constants'
-import type { Snapshot } from './types'
+import type { Profile, Snapshot } from './types'
 import {
   isDateString,
   isFiniteNumber,
@@ -135,6 +135,16 @@ export function createEmptySnapshot(): Snapshot {
     },
     savingsGoals: [],
     priorityOrder: [EMERGENCY_FUND_ID],
+  }
+}
+
+export function updateProfile(
+  snapshot: Snapshot,
+  patch: Partial<Profile>,
+): Snapshot {
+  return {
+    ...snapshot,
+    profile: { ...snapshot.profile, ...patch },
   }
 }
 

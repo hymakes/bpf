@@ -10,7 +10,7 @@ import {
   type SnapshotLoadError,
 } from '@/data/storage'
 import { useDebouncedAutosave } from '@/data/useDebouncedAutosave'
-import { createEmptySnapshot } from '@/domain/snapshot'
+import { createEmptySnapshot, updateProfile } from '@/domain/snapshot'
 import {
   addAccount as addAccountToSnapshot,
   addIncome as addIncomeToSnapshot,
@@ -31,6 +31,7 @@ import { markSetupComplete } from '@/domain/setup'
 import type {
   Account,
   Income,
+  Profile,
   Snapshot,
   Transfer,
 } from '@/domain/types'
@@ -93,6 +94,13 @@ export default function App() {
       commit(mutator(state.snapshot))
     },
     [state, commit],
+  )
+
+  const updateProfileValues = useCallback(
+    (patch: Partial<Profile>) => {
+      mutate((current) => updateProfile(current, patch))
+    },
+    [mutate],
   )
 
   const addAccount = useCallback(
@@ -209,6 +217,7 @@ export default function App() {
       value={{
         snapshot: state.snapshot,
         hasSavedPlan: state.hasSavedPlan,
+        updateProfile: updateProfileValues,
         addAccount,
         updateAccount,
         deleteAccount,

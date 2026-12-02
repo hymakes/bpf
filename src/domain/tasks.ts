@@ -1,6 +1,7 @@
 import { accountTypesById } from './accountTypes'
 import { monthlyCosts } from './budget'
 import { resolveCostsEdge } from './costs'
+import { effectiveRetirementIncomeTarget } from './retirement'
 import type { Snapshot } from './types'
 
 export const REVIEW_DUE_AFTER_DAYS = 30
@@ -43,6 +44,14 @@ export function deriveTasks(snapshot: Snapshot, now: Date): DerivedTask[] {
       id: 'add-monthly-costs',
       label: 'Add monthly costs',
       href: '/setup?section=budget',
+    })
+  }
+
+  if (effectiveRetirementIncomeTarget(snapshot) === 0) {
+    tasks.push({
+      id: 'add-retirement-income-target',
+      label: 'Add a Retirement Income Target',
+      href: '/retirement',
     })
   }
 
