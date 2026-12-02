@@ -46,7 +46,7 @@ describe('routed walking skeleton', () => {
     await skipAll(user)
 
     expect(
-      screen.getByRole('heading', { name: /^dashboard$/i }),
+      await screen.findByRole('heading', { name: /^dashboard$/i }),
     ).toBeInTheDocument()
 
     const savedAfterSkip = window.localStorage.getItem(STORAGE_KEY)
@@ -126,6 +126,6 @@ describe('routed walking skeleton', () => {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
 
-    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(3)
+    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(2)
   })
 })

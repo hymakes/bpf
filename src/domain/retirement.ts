@@ -77,6 +77,41 @@ export interface RetirementAgeValidation {
   retirementAge: string | null
 }
 
+export type RetirementMissingInputId =
+  | 'current-age'
+  | 'retirement-age'
+  | 'retirement-income-target'
+  | 'accounts'
+
+export interface RetirementMissingInput {
+  id: RetirementMissingInputId
+  label: string
+  href: string
+}
+
+export interface RetirementReadinessInputs {
+  currentAge: number | null
+  retirementAge: number | null
+  effectiveTarget: number
+  investmentAccountCount: number
+}
+
+export interface ReadinessYear {
+  age: number
+  netIncome: number
+  targetAtAge: number
+}
+
+export type LongTermRatingValue = 'on-track' | 'needs-attention' | 'at-risk'
+
+export type LongTermRatingResult =
+  | { kind: 'not-enough-data'; missingInputs: RetirementMissingInput[] }
+  | {
+      kind: 'rated'
+      rating: LongTermRatingValue
+      readiness: number | null
+    }
+
 interface WorkingAccount extends RetirementAccountInput {
   balance: number
   monthlyRate: number
@@ -109,6 +144,68 @@ export function liveRetirementIncomeTarget(snapshot: Snapshot): number {
 export function effectiveRetirementIncomeTarget(snapshot: Snapshot): number {
   const saved = snapshot.profile.retirementIncomeTarget
   return saved > 0 ? saved : liveRetirementIncomeTarget(snapshot)
+}
+
+export const RETIREMENT_MISSING_INPUTS: Record<
+  RetirementMissingInputId,
+  Omit<RetirementMissingInput, 'id'>
+> = {
+  'current-age': {
+    label: 'Add your current age in Setup',
+    href: '/setup?section=current-age',
+  },
+  'retirement-age': {
+    label: 'Add your retirement age in Setup',
+    href: '/setup?section=retirement-age',
+  },
+  'retirement-income-target': {
+    label: 'Set your Retirement Income Target',
+    href: '/retirement#retirement-income-target',
+  },
+  accounts: {
+    label: 'Add Investment Accounts in Setup',
+    href: '/setup?section=accounts',
+  },
+}
+
+function missingInput(id: RetirementMissingInputId): RetirementMissingInput {
+  return { id, ...RETIREMENT_MISSING_INPUTS[id] }
+}
+
+/**
+ * The inputs that must be present before readiness and the Long-Term Rating can
+ * be calculated. A zero balance is data, not a missing Investment Account.
+ */
+export function missingRetirementInputs(
+  input: RetirementReadinessInputs,
+): RetirementMissingInput[] {
+  const missing: RetirementMissingInput[] = []
+
+  if (input.currentAge === null) {
+    missing.push(missingInput('current-age'))
+  }
+  if (input.retirementAge === null) {
+    missing.push(missingInput('retirement-age'))
+  }
+  if (input.effectiveTarget <= 0) {
+    missing.push(missingInput('retirement-income-target'))
+  }
+  if (input.investmentAccountCount === 0) {
+    missing.push(missingInput('accounts'))
+  }
+
+  return missing
+}
+
+export function retirementReadinessInputs(
+  snapshot: Snapshot,
+): RetirementReadinessInputs {
+  return {
+    currentAge: snapshot.profile.currentAge,
+    retirementAge: snapshot.profile.retirementAge,
+    effectiveTarget: effectiveRetirementIncomeTarget(snapshot),
+    investmentAccountCount: investmentAccounts(snapshot).length,
+  }
 }
 
 function touchesInvestmentAccount(
@@ -179,6 +276,68 @@ export function retirementIncomeTargetAtAge(
     return target
   }
   return target * (1 + inflationRate) ** (age - currentAge)
+}
+
+/**
+ * The first age in the yearly series where projected net retirement income
+ * meets or exceeds the Retirement Income Target for that age. The series
+ * already carries the inflation-adjusted target from the projection engine.
+ */
+export function retirementReadiness(
+  series: readonly ReadinessYear[],
+  effectiveTarget: number,
+  includeInflation: boolean,
+  currentAge: number,
+): number | null {
+  if (effectiveTarget <= 0) {
+    return null
+  }
+
+  for (const year of series) {
+    if (year.age < currentAge) {
+      continue
+    }
+    const target = includeInflation ? year.targetAtAge : effectiveTarget
+    if (year.netIncome >= target) {
+      return year.age
+    }
+  }
+
+  return null
+}
+
+/**
+ * Summarises the projection as a Long-Term Rating. Readiness is deliberately
+ * not recalculated here: it comes from retirementReadiness over the projected
+ * yearly series. Missing inputs win over every other rule.
+ */
+export function longTermRating(
+  readiness: number | null,
+  retirementAge: number,
+  portfolio: number,
+  missingInputs: readonly RetirementMissingInput[],
+): LongTermRatingResult {
+  if (missingInputs.length > 0) {
+    return { kind: 'not-enough-data', missingInputs: [...missingInputs] }
+  }
+
+  if (!Number.isFinite(portfolio) || portfolio <= 0) {
+    return { kind: 'rated', rating: 'at-risk', readiness }
+  }
+
+  if (readiness === null) {
+    return { kind: 'rated', rating: 'at-risk', readiness }
+  }
+
+  if (readiness <= retirementAge) {
+    return { kind: 'rated', rating: 'on-track', readiness }
+  }
+
+  if (readiness <= MAX_RETIREMENT_AGE) {
+    return { kind: 'rated', rating: 'needs-attention', readiness }
+  }
+
+  return { kind: 'rated', rating: 'at-risk', readiness }
 }
 
 export function validateRetirementAges(

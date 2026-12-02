@@ -4,13 +4,18 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   XAxis,
   YAxis,
 } from 'recharts'
 import { useSnapshot } from '@/app/SnapshotContext'
-import { buildRetirementChartData } from '@/app/retirementViewModel'
+import {
+  buildRetirementChartData,
+  buildRetirementSummary,
+} from '@/app/retirementViewModel'
 import { FieldError } from '@/components/account-map/formParts'
+import { LongTermRatingSummary } from '@/components/retirement/LongTermRatingSummary'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
@@ -40,6 +45,7 @@ import {
   MAX_CURRENT_AGE,
   MAX_RETIREMENT_AGE,
   MIN_CURRENT_AGE,
+  missingRetirementInputs,
   runRetirementProjection,
   validateRetirementAges,
 } from '@/domain/retirement'
@@ -218,6 +224,40 @@ export function RetirementPlannerView() {
     : fallbackTarget
   const savedTarget = snapshot.profile.retirementIncomeTarget
 
+  // A blank field is missing data, while an out-of-range or malformed value is
+  // a validation error that suppresses readiness and the rating entirely.
+  const currentAgeMissing = fields.currentAge.trim().length === 0
+  const retirementAgeMissing = fields.retirementAge.trim().length === 0
+  const blockingErrors = [
+    currentAgeMissing ? null : currentAgeError,
+    retirementAgeMissing ? null : retirementAgeError,
+    inflationError,
+    withdrawalError,
+    taxError,
+    targetError,
+  ].filter((error): error is string => error !== null)
+  const suppressed = blockingErrors.length > 0
+  const effectiveTargetForReadiness = effectiveRetirementIncomeTarget(draftSnapshot)
+  const missingInputs = missingRetirementInputs({
+    currentAge: currentAgeMissing ? null : currentAge,
+    retirementAge: retirementAgeMissing ? null : retirementAge,
+    effectiveTarget: effectiveTargetForReadiness,
+    investmentAccountCount: investments.length,
+  })
+  const summary = buildRetirementSummary({
+    suppressed,
+    missingInputs,
+    projection,
+    effectiveTarget: effectiveTargetForReadiness,
+    includeInflation: snapshot.profile.includeInflation,
+  })
+  const readinessMarker =
+    summary.kind === 'rated' &&
+    summary.markerAge !== null &&
+    summary.markerPortfolio !== null
+      ? { age: summary.markerAge, portfolio: summary.markerPortfolio }
+      : null
+
   function setField(key: keyof PlannerFields, value: string) {
     setFields((previous) => ({ ...previous, [key]: value }))
   }
@@ -294,16 +334,38 @@ export function RetirementPlannerView() {
           <EmptyHeader>
             <EmptyTitle>No retirement projection yet</EmptyTitle>
             <EmptyDescription>
-              Add an investment account in the account map. The planner uses
-              those balances as the Starting Portfolio.
+              Add an investment account in Setup or the account map. The planner
+              uses those balances as the Starting Portfolio.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Link className={buttonVariants()} to="/map">
+            <Link className={buttonVariants()} to="/setup?section=accounts">
+              Add an investment account
+            </Link>
+            <Link
+              className={buttonVariants({ variant: 'neutral' })}
+              to="/map"
+            >
               Back to account map
             </Link>
           </EmptyContent>
         </Empty>
+
+        {summary.kind !== 'suppressed' ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 className="text-xl">Long-Term Rating</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LongTermRatingSummary
+                summary={summary}
+                showRatingLabel={false}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     )
   }
@@ -655,6 +717,38 @@ export function RetirementPlannerView() {
                       position: 'insideTopRight',
                     }}
                   />
+                  {readinessMarker ? (
+                    <ReferenceLine
+                      y={readinessMarker.portfolio}
+                      stroke="var(--chart-2)"
+                      strokeDasharray="2 4"
+                      label={{
+                        value: formatCurrency(readinessMarker.portfolio),
+                        position: 'insideTopLeft',
+                      }}
+                    />
+                  ) : null}
+                  {readinessMarker ? (
+                    <ReferenceLine
+                      x={readinessMarker.age}
+                      stroke="var(--chart-2)"
+                      strokeWidth={2}
+                      strokeDasharray="2 4"
+                      label={{
+                        value: 'able to retire',
+                        position: 'insideBottomRight',
+                      }}
+                    />
+                  ) : null}
+                  {readinessMarker ? (
+                    <ReferenceDot
+                      x={readinessMarker.age}
+                      y={readinessMarker.portfolio}
+                      r={4}
+                      fill="var(--chart-2)"
+                      stroke="var(--background)"
+                    />
+                  ) : null}
                   <Line
                     type="monotone"
                     dataKey="portfolio"
@@ -676,27 +770,9 @@ export function RetirementPlannerView() {
                 </strong>
               </p>
 
-              <div className="grid gap-3 border-t-2 border-border pt-4 sm:grid-cols-2">
-                <div className="rounded-base border-2 border-border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-heading">
-                      Retirement Readiness
-                    </p>
-                    <Badge>Placeholder</Badge>
-                  </div>
-                  <p className="mt-1 text-sm">Arrives in ticket 11.</p>
-                </div>
-                <div className="rounded-base border-2 border-border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-heading">Long-Term Rating</p>
-                    <Badge>Placeholder</Badge>
-                  </div>
-                  <p className="mt-1 text-sm">Arrives in ticket 11.</p>
-                </div>
+              <div className="border-t-2 border-border pt-4">
+                <LongTermRatingSummary summary={summary} />
               </div>
-              <p className="text-sm">
-                This view does not imply readiness yet.
-              </p>
             </CardContent>
           </Card>
         ) : (
@@ -707,25 +783,29 @@ export function RetirementPlannerView() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Alert variant="destructive">
-                <AlertTitle>Fix the highlighted inputs</AlertTitle>
-                <AlertDescription>
-                  <p>
-                    The retirement projection is hidden until every planning
-                    input is valid.
-                  </p>
-                  {currentAgeError !== null && currentAge === null ? (
+              {summary.kind === 'not-enough-data' ? (
+                <LongTermRatingSummary summary={summary} />
+              ) : (
+                <Alert variant="destructive">
+                  <AlertTitle>Fix the highlighted inputs</AlertTitle>
+                  <AlertDescription>
                     <p>
-                      <Link
-                        className="underline underline-offset-4"
-                        to="/setup?section=current-age"
-                      >
-                        Add your current age in Setup
-                      </Link>
+                      The retirement projection is hidden until every planning
+                      input is valid.
                     </p>
-                  ) : null}
-                </AlertDescription>
-              </Alert>
+                    {currentAgeError !== null && currentAge === null ? (
+                      <p>
+                        <Link
+                          className="underline underline-offset-4"
+                          to="/setup?section=current-age"
+                        >
+                          Add your current age in Setup
+                        </Link>
+                      </p>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              )}
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 {inputErrors.map((error) => (
                   <li key={error}>{error}</li>

@@ -206,6 +206,7 @@ describe('retirement planner', () => {
       screen.getByRole('heading', { name: /projection paused/i }),
     ).toBeInTheDocument()
     expect(storedSnapshot().profile.currentAge).toBeNull()
+    expect(screen.queryByText('Not enough data')).not.toBeInTheDocument()
 
     await user.clear(currentAge)
     await user.type(currentAge, '25')
@@ -246,6 +247,8 @@ describe('retirement planner', () => {
     expect(
       screen.getByRole('link', { name: /add your current age in setup/i }),
     ).toHaveAttribute('href', '/setup?section=current-age')
+    expect(screen.getByText('Not enough data')).toBeInTheDocument()
+    expect(screen.queryByText('On track')).not.toBeInTheDocument()
   })
 
   it('enables ongoing Transfers only when an eligible Transfer exists', async () => {
@@ -421,10 +424,14 @@ describe('retirement planner', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows placeholder readiness and rating without claiming readiness', () => {
+  it('rates an on-track plan and shows the readiness age next to the rating', () => {
     seedSnapshot((snapshot) => {
-      snapshot.accounts = [account('brokerage', { balance: 10000 })]
-      snapshot.budget.housing = 1000
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 10000
+      snapshot.profile.includeInflation = false
+      snapshot.profile.withdrawalRate = 0.04
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
     })
 
     renderRetirement()
@@ -432,15 +439,186 @@ describe('retirement planner', () => {
     const projection = screen
       .getByRole('heading', { name: /portfolio projection/i })
       .closest('[data-slot="card"]') as HTMLElement
+    expect(within(projection).getByText('On track')).toBeInTheDocument()
     expect(
       within(projection).getByText(/retirement readiness/i),
     ).toBeInTheDocument()
     expect(
-      within(projection).getByText(/long-term rating/i),
-    ).toBeInTheDocument()
-    expect(within(projection).getAllByText('Placeholder')).toHaveLength(2)
+      within(projection).getAllByText('Ready at age 65').length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('rates readiness one year after retirement as Needs attention', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 50000
+      snapshot.profile.includeInflation = false
+      snapshot.profile.withdrawalRate = 0.04
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000, annualRate: 0.1 })]
+    })
+
+    renderRetirement()
+
+    expect(screen.getByText('Needs attention')).toBeInTheDocument()
     expect(
-      within(projection).getByText(/does not imply readiness yet/i),
+      screen.getAllByText('Ready at age 68').length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('rates a plan that never becomes ready as At risk', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 50000
+      snapshot.profile.includeInflation = false
+      snapshot.profile.withdrawalRate = 0.04
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
+    })
+
+    renderRetirement()
+
+    expect(screen.getByText('At risk')).toBeInTheDocument()
+    expect(screen.getByText('Not ready by age 100')).toBeInTheDocument()
+  })
+
+  it('rates a zero portfolio as At risk', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 10000
+      snapshot.profile.includeInflation = false
+      snapshot.accounts = [account('brokerage', { balance: 0 })]
+    })
+
+    renderRetirement()
+
+    expect(screen.getByText('At risk')).toBeInTheDocument()
+  })
+
+  it('shows Not enough data with a deep link while still charting the projection when the target is missing', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.includeInflation = false
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
+    })
+
+    renderRetirement()
+
+    expect(
+      screen.getByRole('heading', { name: /portfolio projection/i }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Not enough data')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: /set your retirement income target/i,
+      }),
+    ).toHaveAttribute('href', '/retirement#retirement-income-target')
+    expect(screen.queryByText('On track')).not.toBeInTheDocument()
+  })
+
+  it('shows Not enough data and a deep link when the retirement age is blank', async () => {
+    const user = userEvent.setup()
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementIncomeTarget = 10000
+      snapshot.profile.includeInflation = false
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
+    })
+
+    renderRetirement()
+
+    await user.clear(screen.getByLabelText('Retirement age'))
+
+    expect(
+      screen.getByRole('heading', { name: /projection paused/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Not enough data')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /add your retirement age in setup/i }),
+    ).toHaveAttribute('href', '/setup?section=retirement-age')
+  })
+
+  it('uses the inflation-adjusted target when Include inflation is on', async () => {
+    const user = userEvent.setup()
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 42000
+      snapshot.profile.includeInflation = false
+      snapshot.profile.inflationRate = 0.1
+      snapshot.profile.withdrawalRate = 0.04
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000, annualRate: 0.1 })]
+    })
+
+    renderRetirement()
+
+    expect(screen.getByText('On track')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('switch', { name: /include inflation/i }),
+    )
+
+    expect(screen.getByText('At risk')).toBeInTheDocument()
+    expect(screen.getByText('Not ready by age 100')).toBeInTheDocument()
+  })
+
+  it('shows the same rating on the dashboard as in the planner', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 10000
+      snapshot.profile.includeInflation = false
+      snapshot.profile.withdrawalRate = 0.04
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
+    })
+
+    const plannerRender = renderRetirement()
+    expect(screen.getByText('On track')).toBeInTheDocument()
+    plannerRender.unmount()
+
+    renderDashboard()
+
+    expect(
+      screen.getByRole('heading', { name: /long-term rating/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('On track')).toBeInTheDocument()
+    expect(screen.getByText('Ready at age 65')).toBeInTheDocument()
+  })
+
+  it('names a missing effective target on the dashboard with a deep link', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.accounts = [account('brokerage', { balance: 1_000_000 })]
+    })
+
+    renderDashboard()
+
+    expect(screen.getByText('Not enough data')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: /set your retirement income target/i,
+      }),
+    ).toHaveAttribute('href', '/retirement#retirement-income-target')
+  })
+
+  it('names missing Investment Accounts on the dashboard with a deep link', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.profile.currentAge = 64
+      snapshot.profile.retirementAge = 65
+      snapshot.profile.retirementIncomeTarget = 10000
+      snapshot.accounts = [
+        account('checking', { accountTypeId: 'cash', balance: 5000 }),
+      ]
+    })
+
+    renderDashboard()
+
+    expect(screen.getByText('Not enough data')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /add investment accounts in setup/i }),
+    ).toHaveAttribute('href', '/setup?section=accounts')
   })
 })

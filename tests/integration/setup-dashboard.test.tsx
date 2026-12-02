@@ -401,6 +401,6 @@ describe('guided setup and dashboard', () => {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
 
-    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(3)
+    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(2)
   })
 })

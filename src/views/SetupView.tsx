@@ -6,6 +6,7 @@ import { applySetupAnswers } from '@/domain/setup'
 
 const sectionItems: Record<string, string> = {
   'current-age': 'currentAge',
+  'retirement-age': 'retirementAge',
   budget: 'budget',
   'monthly-costs': 'budget',
   'savings-goals': 'savingsGoals',
