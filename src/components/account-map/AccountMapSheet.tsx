@@ -10,6 +10,12 @@ import {
 } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getIncomeOverAllocationWarnings } from '@/domain/accountMap'
+import {
+  resolveScenarioAccount,
+  resolveScenarioIncome,
+  resolveScenarioTransfer,
+  type ProjectionScenario,
+} from '@/domain/projectionScenario'
 import type { Transfer, TransferEndpoint } from '@/domain/types'
 import { formatCurrency, formatMonthly } from '@/lib/format'
 import { AccountForm } from './AccountForm'
@@ -58,6 +64,8 @@ export function AccountMapSheet({
   onTabChange,
   selection,
   onSelectionChange,
+  scenario = null,
+  onScenarioChange,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -65,20 +73,25 @@ export function AccountMapSheet({
   onTabChange: (tab: MapTab) => void
   selection: MapSelection
   onSelectionChange: (selection: MapSelection) => void
+  scenario?: ProjectionScenario | null
+  onScenarioChange?: (scenario: ProjectionScenario) => void
 }) {
   const { snapshot } = useSnapshot()
 
   const selectedAccount =
     selection?.kind === 'account'
-      ? snapshot.accounts.find((account) => account.id === selection.id) ?? null
+      ? (snapshot.accounts.find((account) => account.id === selection.id) ??
+        null)
       : null
   const selectedIncome =
     selection?.kind === 'income'
-      ? snapshot.incomes.find((income) => income.id === selection.id) ?? null
+      ? (snapshot.incomes.find((income) => income.id === selection.id) ?? null)
       : null
   const selectedTransfer =
     selection?.kind === 'transfer'
-      ? snapshot.transfers.find((transfer) => transfer.id === selection.id) ?? null
+      ? (snapshot.transfers.find(
+          (transfer) => transfer.id === selection.id,
+        ) ?? null)
       : null
 
   const overAllocations = getIncomeOverAllocationWarnings(snapshot)
@@ -133,55 +146,80 @@ export function AccountMapSheet({
 
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2 pb-2">
             <TabsContent value="accounts">
-              <AccountForm account={selectedAccount} />
+              <AccountForm
+                account={selectedAccount}
+                scenario={scenario}
+                onScenarioChange={onScenarioChange}
+              />
 
               <section className="grid gap-2">
                 <h3 className="font-heading text-sm">Accounts</h3>
                 {snapshot.accounts.length === 0 ? (
                   <p className="text-sm">No Accounts saved.</p>
                 ) : (
-                  snapshot.accounts.map((account) => (
-                    <EntityRow
-                      key={account.id}
-                      label={`${account.name} · ${formatCurrency(account.balance)}`}
-                      editLabel={`Edit ${account.name}`}
-                      onEdit={() =>
-                        onSelectionChange({ kind: 'account', id: account.id })
-                      }
-                    />
-                  ))
+                  snapshot.accounts.map((account) => {
+                    const effective = resolveScenarioAccount(account, scenario)
+                    return (
+                      <EntityRow
+                        key={account.id}
+                        label={`${account.name} · ${formatCurrency(
+                          effective.balance,
+                        )}`}
+                        editLabel={`Edit ${account.name}`}
+                        onEdit={() =>
+                          onSelectionChange({ kind: 'account', id: account.id })
+                        }
+                      />
+                    )
+                  })
                 )}
               </section>
             </TabsContent>
 
             <TabsContent value="costs">
-              <CostsPanel />
+              <CostsPanel
+                scenario={scenario}
+                onScenarioChange={onScenarioChange}
+              />
             </TabsContent>
 
             <TabsContent value="income">
-              <IncomeForm income={selectedIncome} />
+              <IncomeForm
+                income={selectedIncome}
+                scenario={scenario}
+                onScenarioChange={onScenarioChange}
+              />
 
               <section className="grid gap-2">
                 <h3 className="font-heading text-sm">Income</h3>
                 {snapshot.incomes.length === 0 ? (
                   <p className="text-sm">No Income saved.</p>
                 ) : (
-                  snapshot.incomes.map((income) => (
-                    <EntityRow
-                      key={income.id}
-                      label={`${income.name} · ${formatMonthly(income.monthlyAmount)}`}
-                      editLabel={`Edit ${income.name}`}
-                      onEdit={() =>
-                        onSelectionChange({ kind: 'income', id: income.id })
-                      }
-                    />
-                  ))
+                  snapshot.incomes.map((income) => {
+                    const effective = resolveScenarioIncome(income, scenario)
+                    return (
+                      <EntityRow
+                        key={income.id}
+                        label={`${income.name} · ${formatMonthly(
+                          effective.monthlyAmount,
+                        )}`}
+                        editLabel={`Edit ${income.name}`}
+                        onEdit={() =>
+                          onSelectionChange({ kind: 'income', id: income.id })
+                        }
+                      />
+                    )
+                  })
                 )}
               </section>
             </TabsContent>
 
             <TabsContent value="transfers">
-              <TransferForm transfer={selectedTransfer} />
+              <TransferForm
+                transfer={selectedTransfer}
+                scenario={scenario}
+                onScenarioChange={onScenarioChange}
+              />
 
               {overAllocations.length > 0 ? (
                 <section className="grid gap-1">
@@ -203,21 +241,27 @@ export function AccountMapSheet({
                 {snapshot.transfers.length === 0 ? (
                   <p className="text-sm">No Transfers saved.</p>
                 ) : (
-                  snapshot.transfers.map((transfer) => (
-                    <EntityRow
-                      key={transfer.id}
-                      label={`${describeTransfer(transfer)} · ${formatMonthly(
-                        transfer.monthlyAmount,
-                      )}`}
-                      editLabel={`Edit ${describeTransfer(transfer)}`}
-                      onEdit={() =>
-                        onSelectionChange({
-                          kind: 'transfer',
-                          id: transfer.id,
-                        })
-                      }
-                    />
-                  ))
+                  snapshot.transfers.map((transfer) => {
+                    const effective = resolveScenarioTransfer(
+                      transfer,
+                      scenario,
+                    )
+                    return (
+                      <EntityRow
+                        key={transfer.id}
+                        label={`${describeTransfer(transfer)} · ${formatMonthly(
+                          effective.monthlyAmount,
+                        )}`}
+                        editLabel={`Edit ${describeTransfer(transfer)}`}
+                        onEdit={() =>
+                          onSelectionChange({
+                            kind: 'transfer',
+                            id: transfer.id,
+                          })
+                        }
+                      />
+                    )
+                  })
                 )}
               </section>
             </TabsContent>

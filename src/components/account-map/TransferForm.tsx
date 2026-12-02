@@ -11,7 +11,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { transferFieldErrors } from '@/domain/accountMap'
+import {
+  resolveScenarioTransfer,
+  scenarioTransferFieldErrors,
+  setScenarioTransferOverride,
+  type ProjectionScenario,
+} from '@/domain/projectionScenario'
 import type { Transfer, TransferEndpoint } from '@/domain/types'
+import { formatMonthly } from '@/lib/format'
 import { createId } from '@/lib/id'
 import { DeleteButton } from './DeleteButton'
 import { FieldError, MutationAlert, runMutation } from './formParts'
@@ -42,8 +49,18 @@ function keyToEndpoint(key: string): TransferEndpoint {
     : { kind: 'account', id }
 }
 
-export function TransferForm({ transfer }: { transfer: Transfer | null }) {
-  const { snapshot, addTransfer, updateTransfer, deleteTransfer } = useSnapshot()
+export function TransferForm({
+  transfer,
+  scenario = null,
+  onScenarioChange,
+}: {
+  transfer: Transfer | null
+  scenario?: ProjectionScenario | null
+  onScenarioChange?: (scenario: ProjectionScenario) => void
+}) {
+  const { snapshot, addTransfer, updateTransfer, deleteTransfer } =
+    useSnapshot()
+  const isWhatIf = scenario !== null && onScenarioChange !== undefined
   const [sourceKey, setSourceKey] = useState('')
   const [destinationKey, setDestinationKey] = useState('')
   const [monthlyAmount, setMonthlyAmount] = useState('')
@@ -82,21 +99,63 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
     setMutationError(null)
 
     if (transfer !== null) {
+      const effective = resolveScenarioTransfer(transfer, scenario)
       setSourceKey(endpointKey(transfer.source) ?? '')
       setDestinationKey(endpointKey(transfer.destination) ?? '')
-      setMonthlyAmount(String(transfer.monthlyAmount))
+      setMonthlyAmount(String(effective.monthlyAmount))
       return
     }
 
     setSourceKey(
-      sourceOptions.find((option) => option.endpoint.kind === 'income')?.value ?? '',
+      sourceOptions.find((option) => option.endpoint.kind === 'income')
+        ?.value ?? '',
     )
     setDestinationKey(destinationOptions[0]?.value ?? '')
     setMonthlyAmount('')
-  }, [transfer, sourceOptions, destinationOptions])
+  }, [transfer, scenario, sourceOptions, destinationOptions])
+
+  if (isWhatIf && transfer === null) {
+    return (
+      <p className="text-sm">
+        Select an existing Transfer below to edit its What-If monthly amount.
+      </p>
+    )
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (
+      isWhatIf &&
+      transfer !== null &&
+      scenario !== null &&
+      onScenarioChange
+    ) {
+      const amount = Number(monthlyAmount)
+      const nextErrors: TransferFormErrors = {}
+      for (const issue of scenarioTransferFieldErrors(
+        snapshot,
+        transfer.id,
+        amount,
+      )) {
+        if (issue.field === 'monthlyAmount') {
+          nextErrors.monthlyAmount = issue.message
+        }
+      }
+      setErrors(nextErrors)
+      if (Object.keys(nextErrors).length > 0) {
+        setMutationError(null)
+        return
+      }
+
+      const rejection = runMutation(() => {
+        onScenarioChange(
+          setScenarioTransferOverride(scenario, snapshot, transfer.id, amount),
+        )
+      })
+      setMutationError(rejection)
+      return
+    }
 
     const nextErrors: TransferFormErrors = {}
     if (sourceKey.length === 0) {
@@ -154,12 +213,13 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
   }))
 
   return (
-    <form className="grid gap-4" onSubmit={handleSubmit}>
+    <form noValidate className="grid gap-4" onSubmit={handleSubmit}>
       <div className="grid gap-2">
         <Label htmlFor="transfer-source">From</Label>
         <Select
           items={sourceItems}
           value={sourceKey}
+          disabled={isWhatIf}
           onValueChange={(value) => setSourceKey(value ?? '')}
         >
           <SelectTrigger id="transfer-source" aria-label="From">
@@ -181,6 +241,7 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
         <Select
           items={destinationItems}
           value={destinationKey}
+          disabled={isWhatIf}
           onValueChange={(value) => setDestinationKey(value ?? '')}
         >
           <SelectTrigger id="transfer-destination" aria-label="To">
@@ -194,11 +255,21 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
             ))}
           </SelectContent>
         </Select>
-        <FieldError id="transfer-destination-error" message={errors.destination} />
+        <FieldError
+          id="transfer-destination-error"
+          message={errors.destination}
+        />
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="transfer-monthly-amount">Monthly amount</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="transfer-monthly-amount">Monthly amount</Label>
+          {isWhatIf && transfer !== null ? (
+            <span className="text-xs">
+              Saved: {formatMonthly(transfer.monthlyAmount)}
+            </span>
+          ) : null}
+        </div>
         <Input
           id="transfer-monthly-amount"
           type="number"
@@ -208,7 +279,9 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
           onChange={(event) => setMonthlyAmount(event.target.value)}
           aria-invalid={errors.monthlyAmount !== undefined}
           aria-describedby={
-            errors.monthlyAmount !== undefined ? 'transfer-monthly-amount-error' : undefined
+            errors.monthlyAmount !== undefined
+              ? 'transfer-monthly-amount-error'
+              : undefined
           }
         />
         <FieldError
@@ -220,8 +293,10 @@ export function TransferForm({ transfer }: { transfer: Transfer | null }) {
       <MutationAlert message={mutationError} />
 
       <div className="flex flex-col gap-2">
-        <Button type="submit">Save transfer</Button>
-        {transfer !== null ? (
+        <Button type="submit">
+          {isWhatIf ? 'Apply to scenario' : 'Save transfer'}
+        </Button>
+        {!isWhatIf && transfer !== null ? (
           <DeleteButton
             entity="transfer"
             title="Delete this Transfer?"

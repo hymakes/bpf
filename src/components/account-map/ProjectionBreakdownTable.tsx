@@ -24,7 +24,7 @@ import {
   groupProjectionByYear,
   type ProjectionTableRow,
 } from '@/domain/projectionTable'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatSignedCurrencyDelta } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 function toggleSetItem(previous: Set<number>, item: number): Set<number> {
@@ -37,7 +37,15 @@ function toggleSetItem(previous: Set<number>, item: number): Set<number> {
   return next
 }
 
-function CurrencyCell({ amount }: { amount: number }) {
+function CurrencyCell({
+  amount,
+  baselineAmount = null,
+  deltaAmount = null,
+}: {
+  amount: number
+  baselineAmount?: number | null
+  deltaAmount?: number | null
+}) {
   const isNegative = amount < 0
 
   return (
@@ -50,6 +58,12 @@ function CurrencyCell({ amount }: { amount: number }) {
       <span data-negative={isNegative ? 'true' : undefined}>
         {formatCurrency(amount)}
       </span>
+      {baselineAmount !== null && deltaAmount !== null ? (
+        <span className="block text-xs font-base text-foreground">
+          Saved: {formatCurrency(baselineAmount)} (
+          {formatSignedCurrencyDelta(deltaAmount)})
+        </span>
+      ) : null}
     </TableCell>
   )
 }
@@ -61,21 +75,27 @@ function BreakdownValueCells({ row }: { row: ProjectionTableRow }) {
       <CurrencyCell amount={row.returnAmount} />
       <CurrencyCell amount={row.transfersIn} />
       <CurrencyCell amount={row.transfersOut} />
-      <CurrencyCell amount={row.endingBalance} />
+      <CurrencyCell
+        amount={row.endingBalance}
+        baselineAmount={row.baselineEndingBalance}
+        deltaAmount={row.endingBalanceDelta}
+      />
     </>
   )
 }
 
 export function ProjectionBreakdownTable({
   result,
+  baselineResult = null,
   currentYear = new Date().getFullYear(),
 }: {
   result: ProjectionResult
+  baselineResult?: ProjectionResult | null
   currentYear?: number
 }) {
   const yearGroups = useMemo(
-    () => groupProjectionByYear(result, currentYear),
-    [result, currentYear],
+    () => groupProjectionByYear(result, currentYear, baselineResult),
+    [result, currentYear, baselineResult],
   )
   const [collapsedYears, setCollapsedYears] = useState<Set<number>>(
     () => new Set(),

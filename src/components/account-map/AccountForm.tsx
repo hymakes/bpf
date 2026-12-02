@@ -17,6 +17,12 @@ import {
   DEFAULT_ACCOUNT_TYPE_ID,
 } from '@/domain/accountTypes'
 import { accountFieldErrors as accountRules } from '@/domain/accountMap'
+import {
+  resolveScenarioAccount,
+  scenarioAccountFieldErrors,
+  setScenarioAccountOverride,
+  type ProjectionScenario,
+} from '@/domain/projectionScenario'
 import { createId } from '@/lib/id'
 import type { Account } from '@/domain/types'
 import {
@@ -38,8 +44,17 @@ interface AccountFormErrors {
   annualRate?: string
 }
 
-export function AccountForm({ account }: { account: Account | null }) {
-  const { addAccount, updateAccount, deleteAccount } = useSnapshot()
+export function AccountForm({
+  account,
+  scenario = null,
+  onScenarioChange,
+}: {
+  account: Account | null
+  scenario?: ProjectionScenario | null
+  onScenarioChange?: (scenario: ProjectionScenario) => void
+}) {
+  const { snapshot, addAccount, updateAccount, deleteAccount } = useSnapshot()
+  const isWhatIf = scenario !== null && onScenarioChange !== undefined
   const [name, setName] = useState('')
   const [accountTypeId, setAccountTypeId] = useState(DEFAULT_ACCOUNT_TYPE_ID)
   const [balance, setBalance] = useState('0')
@@ -56,16 +71,29 @@ export function AccountForm({ account }: { account: Account | null }) {
       setAccountTypeId(DEFAULT_ACCOUNT_TYPE_ID)
       setBalance('0')
       setAnnualRatePercent('0')
-      setTaxOnWithdrawal(accountTypesById.get(DEFAULT_ACCOUNT_TYPE_ID)?.defaultTaxOnWithdrawal ?? false)
+      setTaxOnWithdrawal(
+        accountTypesById.get(DEFAULT_ACCOUNT_TYPE_ID)?.defaultTaxOnWithdrawal ??
+          false,
+      )
       return
     }
 
+    const effective = resolveScenarioAccount(account, scenario)
     setName(account.name)
     setAccountTypeId(account.accountTypeId)
-    setBalance(String(account.balance))
-    setAnnualRatePercent(formatAnnualRatePercent(account.annualRate))
+    setBalance(String(effective.balance))
+    setAnnualRatePercent(formatAnnualRatePercent(effective.annualRate))
     setTaxOnWithdrawal(account.taxOnWithdrawal)
-  }, [account])
+  }, [account, scenario])
+
+  if (isWhatIf && account === null) {
+    return (
+      <p className="text-sm">
+        Select an existing Account below to edit its What-If balance and annual
+        rate.
+      </p>
+    )
+  }
 
   const selectedType = accountTypesById.get(accountTypeId)
   const taxControlRelevant = selectedType?.category === 'investment'
@@ -74,6 +102,37 @@ export function AccountForm({ account }: { account: Account | null }) {
     event.preventDefault()
 
     const parsedAnnualRate = parseAnnualRatePercent(annualRatePercent)
+
+    if (isWhatIf && account !== null && scenario !== null && onScenarioChange) {
+      const patch = {
+        balance: Number(balance),
+        annualRate: parsedAnnualRate ?? Number.NaN,
+      }
+      const nextErrors: AccountFormErrors = {}
+      for (const issue of scenarioAccountFieldErrors(
+        snapshot,
+        account.id,
+        patch,
+      )) {
+        if (issue.field === 'balance' || issue.field === 'annualRate') {
+          nextErrors[issue.field] = issue.message
+        }
+      }
+      setErrors(nextErrors)
+      if (Object.keys(nextErrors).length > 0) {
+        setMutationError(null)
+        return
+      }
+
+      const rejection = runMutation(() => {
+        onScenarioChange(
+          setScenarioAccountOverride(scenario, snapshot, account.id, patch),
+        )
+      })
+      setMutationError(rejection)
+      return
+    }
+
     const candidate: Account = {
       id: account?.id ?? createId(),
       name: name.trim(),
@@ -85,7 +144,11 @@ export function AccountForm({ account }: { account: Account | null }) {
 
     const nextErrors: AccountFormErrors = {}
     for (const issue of accountRules(candidate)) {
-      if (issue.field === 'name' || issue.field === 'balance' || issue.field === 'annualRate') {
+      if (
+        issue.field === 'name' ||
+        issue.field === 'balance' ||
+        issue.field === 'annualRate'
+      ) {
         nextErrors[issue.field] = issue.message
       }
     }
@@ -106,7 +169,7 @@ export function AccountForm({ account }: { account: Account | null }) {
   }
 
   return (
-    <form className="grid gap-4" onSubmit={handleSubmit}>
+    <form noValidate className="grid gap-4" onSubmit={handleSubmit}>
       <div className="grid gap-2">
         <Label htmlFor="account-name">Name</Label>
         <Input
@@ -115,8 +178,11 @@ export function AccountForm({ account }: { account: Account | null }) {
           onChange={(event) => setName(event.target.value)}
           placeholder="Checking"
           autoComplete="off"
+          disabled={isWhatIf}
           aria-invalid={errors.name !== undefined}
-          aria-describedby={errors.name !== undefined ? 'account-name-error' : undefined}
+          aria-describedby={
+            errors.name !== undefined ? 'account-name-error' : undefined
+          }
         />
         <FieldError id="account-name-error" message={errors.name} />
       </div>
@@ -126,6 +192,7 @@ export function AccountForm({ account }: { account: Account | null }) {
         <Select
           items={accountTypeItems}
           value={accountTypeId}
+          disabled={isWhatIf}
           onValueChange={(value) => {
             const nextId = value ?? DEFAULT_ACCOUNT_TYPE_ID
             setAccountTypeId(nextId)
@@ -134,7 +201,7 @@ export function AccountForm({ account }: { account: Account | null }) {
             )
           }}
         >
-          <SelectTrigger id="account-type">
+          <SelectTrigger id="account-type" aria-label="Account type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -148,7 +215,14 @@ export function AccountForm({ account }: { account: Account | null }) {
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="account-balance">Balance</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="account-balance">Balance</Label>
+          {isWhatIf && account !== null ? (
+            <span className="text-xs">
+              Saved: {formatCurrency(account.balance)}
+            </span>
+          ) : null}
+        </div>
         <Input
           id="account-balance"
           type="number"
@@ -157,13 +231,22 @@ export function AccountForm({ account }: { account: Account | null }) {
           value={balance}
           onChange={(event) => setBalance(event.target.value)}
           aria-invalid={errors.balance !== undefined}
-          aria-describedby={errors.balance !== undefined ? 'account-balance-error' : undefined}
+          aria-describedby={
+            errors.balance !== undefined ? 'account-balance-error' : undefined
+          }
         />
         <FieldError id="account-balance-error" message={errors.balance} />
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="account-annual-rate">Annual rate (%)</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="account-annual-rate">Annual rate (%)</Label>
+          {isWhatIf && account !== null ? (
+            <span className="text-xs">
+              Saved: {formatAnnualRatePercent(account.annualRate)}%
+            </span>
+          ) : null}
+        </div>
         <Input
           id="account-annual-rate"
           type="number"
@@ -172,10 +255,15 @@ export function AccountForm({ account }: { account: Account | null }) {
           onChange={(event) => setAnnualRatePercent(event.target.value)}
           aria-invalid={errors.annualRate !== undefined}
           aria-describedby={
-            errors.annualRate !== undefined ? 'account-annual-rate-error' : undefined
+            errors.annualRate !== undefined
+              ? 'account-annual-rate-error'
+              : undefined
           }
         />
-        <FieldError id="account-annual-rate-error" message={errors.annualRate} />
+        <FieldError
+          id="account-annual-rate-error"
+          message={errors.annualRate}
+        />
       </div>
 
       <div className="grid gap-2">
@@ -185,6 +273,7 @@ export function AccountForm({ account }: { account: Account | null }) {
             <Switch
               id="account-tax"
               checked={taxOnWithdrawal}
+              disabled={isWhatIf}
               onCheckedChange={setTaxOnWithdrawal}
             />
           </div>
@@ -199,8 +288,10 @@ export function AccountForm({ account }: { account: Account | null }) {
       <MutationAlert message={mutationError} />
 
       <div className="flex flex-col gap-2">
-        <Button type="submit">Save account</Button>
-        {account !== null ? (
+        <Button type="submit">
+          {isWhatIf ? 'Apply to scenario' : 'Save account'}
+        </Button>
+        {!isWhatIf && account !== null ? (
           <DeleteButton
             entity="account"
             title={`Delete ${account.name}?`}

@@ -28,6 +28,8 @@ export interface ProjectionTableRow {
   transfersIn: number
   transfersOut: number
   endingBalance: number
+  baselineEndingBalance: number | null
+  endingBalanceDelta: number | null
 }
 
 export interface ProjectionTableAccountRow extends ProjectionTableRow {
@@ -56,6 +58,7 @@ export function formatProjectionMonthLabel({
 
 function toTableRowValues(
   row: ProjectionMonthRow,
+  baselineEndingBalance: number | null,
 ): Omit<ProjectionTableRow, 'id' | 'label'> {
   return {
     startingBalance: row.startingBalance,
@@ -63,25 +66,34 @@ function toTableRowValues(
     transfersIn: row.transfersIn,
     transfersOut: row.transfersOut,
     endingBalance: row.endingBalance,
+    baselineEndingBalance,
+    endingBalanceDelta:
+      baselineEndingBalance !== null
+        ? row.endingBalance - baselineEndingBalance
+        : null,
   }
 }
 
-function toAggregateRow(month: ProjectionMonthRow): ProjectionTableRow {
+function toAggregateRow(
+  month: ProjectionMonthRow,
+  baselineEndingBalance: number | null,
+): ProjectionTableRow {
   return {
     id: `month:${month.monthIndex}`,
     label: formatProjectionMonthLabel(month),
-    ...toTableRowValues(month),
+    ...toTableRowValues(month, baselineEndingBalance),
   }
 }
 
 function toAccountRow(
   row: ProjectionAccountMonth,
+  baselineEndingBalance: number | null,
 ): ProjectionTableAccountRow {
   return {
     id: `month:${row.monthIndex}:account:${row.accountId}`,
     accountId: row.accountId,
     label: row.accountName,
-    ...toTableRowValues(row),
+    ...toTableRowValues(row, baselineEndingBalance),
   }
 }
 
@@ -92,14 +104,33 @@ function toAccountRow(
 export function groupProjectionByYear(
   result: ProjectionResult,
   currentYear: number = new Date().getFullYear(),
+  baselineResult: ProjectionResult | null = null,
 ): ProjectionYearGroup[] {
+  const baselineMonthEnding = new Map<number, number>()
+  const baselineAccountEnding = new Map<string, number>()
+
+  if (baselineResult) {
+    for (const month of baselineResult.months) {
+      baselineMonthEnding.set(month.monthIndex, month.endingBalance)
+    }
+    for (const row of baselineResult.accountMonths) {
+      baselineAccountEnding.set(
+        `${row.monthIndex}:${row.accountId}`,
+        row.endingBalance,
+      )
+    }
+  }
+
   const accountRowsByMonth = new Map<number, ProjectionTableAccountRow[]>()
   for (const row of result.accountMonths) {
+    const baseline =
+      baselineAccountEnding.get(`${row.monthIndex}:${row.accountId}`) ?? null
+    const accountRow = toAccountRow(row, baseline)
     const existing = accountRowsByMonth.get(row.monthIndex)
     if (existing) {
-      existing.push(toAccountRow(row))
+      existing.push(accountRow)
     } else {
-      accountRowsByMonth.set(row.monthIndex, [toAccountRow(row)])
+      accountRowsByMonth.set(row.monthIndex, [accountRow])
     }
   }
 
@@ -116,11 +147,12 @@ export function groupProjectionByYear(
       years.push(activeYear)
     }
 
+    const baseline = baselineMonthEnding.get(month.monthIndex) ?? null
     activeYear.months.push({
       monthIndex: month.monthIndex,
       year: month.year,
       month: month.month,
-      aggregate: toAggregateRow(month),
+      aggregate: toAggregateRow(month, baseline),
       accountRows: accountRowsByMonth.get(month.monthIndex) ?? [],
     })
   }

@@ -28,6 +28,8 @@ export interface AccountNodeData extends Record<string, unknown> {
   projectedBalance: number | null
   projectionLabel: string | null
   isProjectedNegative: boolean
+  baselineProjectedBalance: number | null
+  projectedDelta: number | null
 }
 
 export interface CostsNodeData extends Record<string, unknown> {
@@ -52,6 +54,7 @@ export interface AccountMapFlow {
 export interface ProjectionOverlay {
   horizonYears: number
   endBalances: Record<string, number>
+  baselineEndBalances?: Record<string, number> | null
 }
 
 export function projectionLabel(horizonYears: number): string {
@@ -87,6 +90,12 @@ function flowNode(
 
   if (node.kind === 'account') {
     const projectedBalance = projection?.endBalances[node.accountId] ?? null
+    const baselineProjectedBalance =
+      projection?.baselineEndBalances?.[node.accountId] ?? null
+    const projectedDelta =
+      projectedBalance !== null && baselineProjectedBalance !== null
+        ? projectedBalance - baselineProjectedBalance
+        : null
 
     return {
       id: node.id,
@@ -107,6 +116,8 @@ function flowNode(
               : 'Not in projection'
             : null,
         isProjectedNegative: projectedBalance !== null && projectedBalance < 0,
+        baselineProjectedBalance,
+        projectedDelta,
       },
     } satisfies AccountFlowNode
   }

@@ -38,48 +38,93 @@ import {
   type ProjectionResult,
 } from '@/domain/projection'
 import { buildProjectionInput } from '@/domain/projectionInput'
+import {
+  buildAccountMapFromScenario,
+  buildProjectionInputFromScenario,
+  createProjectionScenario,
+  resetProjectionScenario,
+  scenarioDiffersFromSnapshot,
+  setScenarioHorizon,
+  type ProjectionScenario,
+} from '@/domain/projectionScenario'
 
 export function AccountMapView() {
   const { snapshot } = useSnapshot()
   const [panelOpen, setPanelOpen] = useState(true)
   const [tab, setTab] = useState<MapTab>('accounts')
   const [selection, setSelection] = useState<MapSelection>(null)
-  const [horizon, setHorizon] = useState(String(DEFAULT_PROJECTION_HORIZON_YEARS))
+  const [horizon, setHorizon] = useState(
+    String(DEFAULT_PROJECTION_HORIZON_YEARS),
+  )
   const [horizonError, setHorizonError] = useState<string | null>(null)
   const [projectionError, setProjectionError] = useState<string | null>(null)
   const [projection, setProjection] = useState<ProjectionResult | null>(null)
+  const [baselineProjection, setBaselineProjection] =
+    useState<ProjectionResult | null>(null)
   const [showProjected, setShowProjected] = useState(true)
+  const [whatIfMode, setWhatIfMode] = useState(false)
+  const [scenario, setScenario] = useState<ProjectionScenario>(() =>
+    createProjectionScenario(DEFAULT_PROJECTION_HORIZON_YEARS),
+  )
+
+  const hasScenarioChanges = useMemo(
+    () =>
+      whatIfMode &&
+      scenarioDiffersFromSnapshot(
+        scenario,
+        snapshot,
+        DEFAULT_PROJECTION_HORIZON_YEARS,
+      ),
+    [whatIfMode, scenario, snapshot],
+  )
 
   const projectionOverlay = useMemo((): ProjectionOverlay | null => {
-    return projection && showProjected
-      ? {
-          horizonYears: projection.horizonYears,
-          endBalances: projection.endBalances,
-        }
-      : null
-  }, [projection, showProjected])
+    if (!projection || !showProjected) {
+      return null
+    }
+    return {
+      horizonYears: projection.horizonYears,
+      endBalances: projection.endBalances,
+      baselineEndBalances:
+        whatIfMode && baselineProjection
+          ? baselineProjection.endBalances
+          : null,
+    }
+  }, [projection, showProjected, whatIfMode, baselineProjection])
 
-  const flow = useMemo(
-    () => toReactFlowElements(buildAccountMap(snapshot), projectionOverlay),
-    [snapshot, projectionOverlay],
-  )
+  const flow = useMemo(() => {
+    const model = whatIfMode
+      ? buildAccountMapFromScenario(snapshot, scenario)
+      : buildAccountMap(snapshot)
+    return toReactFlowElements(model, projectionOverlay)
+  }, [snapshot, whatIfMode, scenario, projectionOverlay])
 
   const isEmpty = !flow.nodes.some(
     (node) => node.type === 'account' || node.type === 'income',
   )
   const layoutKey = flow.nodes.map((node) => node.id).join('|')
 
-  const openPanel = useCallback((nextTab: MapTab, nextSelection: MapSelection) => {
-    setPanelOpen(true)
-    setTab(nextTab)
-    setSelection(nextSelection)
-  }, [])
+  const openPanel = useCallback(
+    (nextTab: MapTab, nextSelection: MapSelection) => {
+      setPanelOpen(true)
+      setTab(nextTab)
+      setSelection(nextSelection)
+    },
+    [],
+  )
 
-  const handleHorizonChange = useCallback((value: string) => {
-    setHorizon(value)
-    setHorizonError(null)
-    setProjectionError(null)
-  }, [])
+  const handleHorizonChange = useCallback(
+    (value: string) => {
+      setHorizon(value)
+      setHorizonError(null)
+      setProjectionError(null)
+      const parsed = parseProjectionHorizonYears(value)
+      if (whatIfMode && parsed !== null) {
+        setScenario((current) => setScenarioHorizon(current, parsed))
+      }
+    },
+    [whatIfMode],
+  )
 
   const handleRunProjection = useCallback(() => {
     const horizonYears = parseProjectionHorizonYears(horizon)
@@ -93,7 +138,21 @@ export function AccountMapView() {
     setHorizonError(null)
     setProjectionError(null)
     try {
-      setProjection(runProjection(buildProjectionInput(snapshot, horizonYears)))
+      const baseline = runProjection(
+        buildProjectionInput(snapshot, horizonYears),
+      )
+      if (whatIfMode) {
+        const nextScenario = setScenarioHorizon(scenario, horizonYears)
+        setScenario(nextScenario)
+        const scenarioResult = runProjection(
+          buildProjectionInputFromScenario(snapshot, nextScenario),
+        )
+        setProjection(scenarioResult)
+        setBaselineProjection(baseline)
+      } else {
+        setProjection(baseline)
+        setBaselineProjection(null)
+      }
       setShowProjected(true)
     } catch (error) {
       setProjectionError(
@@ -102,7 +161,59 @@ export function AccountMapView() {
           : 'Could not run the projection.',
       )
     }
-  }, [horizon, snapshot])
+  }, [horizon, snapshot, whatIfMode, scenario])
+
+  const handleResetScenario = useCallback(() => {
+    const reset = resetProjectionScenario(DEFAULT_PROJECTION_HORIZON_YEARS)
+    setScenario(reset)
+    setHorizon(String(DEFAULT_PROJECTION_HORIZON_YEARS))
+    setHorizonError(null)
+    setProjectionError(null)
+
+    if (projection !== null) {
+      const baseline = runProjection(
+        buildProjectionInput(snapshot, DEFAULT_PROJECTION_HORIZON_YEARS),
+      )
+      setProjection(baseline)
+      setBaselineProjection(baseline)
+    }
+  }, [projection, snapshot])
+
+  const handleWhatIfModeChange = useCallback(
+    (enabled: boolean) => {
+      setWhatIfMode(enabled)
+      setHorizonError(null)
+      setProjectionError(null)
+
+      if (enabled) {
+        const parsed =
+          parseProjectionHorizonYears(horizon) ??
+          DEFAULT_PROJECTION_HORIZON_YEARS
+        setScenario(createProjectionScenario(parsed))
+        setHorizon(String(parsed))
+        setPanelOpen(true)
+        if (projection !== null) {
+          setBaselineProjection(projection)
+        }
+        return
+      }
+
+      const restoredHorizon =
+        baselineProjection?.horizonYears ??
+        projection?.horizonYears ??
+        DEFAULT_PROJECTION_HORIZON_YEARS
+      setScenario(resetProjectionScenario(DEFAULT_PROJECTION_HORIZON_YEARS))
+      setHorizon(String(restoredHorizon))
+      if (projection !== null) {
+        setProjection(
+          baselineProjection ??
+            runProjection(buildProjectionInput(snapshot, restoredHorizon)),
+        )
+        setBaselineProjection(null)
+      }
+    },
+    [horizon, projection, baselineProjection, snapshot],
+  )
 
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, clicked: Node) => {
@@ -150,12 +261,25 @@ export function AccountMapView() {
             positions are laid out automatically and are never saved.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={() => openPanel('transfers', null)}>
-            New transfer
-          </Button>
-          <Button onClick={() => openPanel('accounts', null)}>Add account</Button>
-        </div>
+        {!whatIfMode ? (
+          <div className="flex gap-2">
+            <Button onClick={() => openPanel('transfers', null)}>
+              New transfer
+            </Button>
+            <Button onClick={() => openPanel('accounts', null)}>
+              Add account
+            </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              variant="neutral"
+              onClick={() => setPanelOpen(true)}
+            >
+              Edit scenario inputs
+            </Button>
+          </div>
+        )}
       </div>
 
       <ProjectionControls
@@ -166,6 +290,10 @@ export function AccountMapView() {
         hasProjection={projection !== null}
         showProjected={showProjected}
         onShowProjectedChange={setShowProjected}
+        whatIfMode={whatIfMode}
+        onWhatIfModeChange={handleWhatIfModeChange}
+        hasScenarioChanges={hasScenarioChanges}
+        onResetScenario={handleResetScenario}
         onRun={handleRunProjection}
       />
 
@@ -203,6 +331,7 @@ export function AccountMapView() {
           nodesDraggable
           nodesConnectable={false}
           elementsSelectable
+          preventScrolling={false}
         >
           <Background />
           <Controls showInteractive={false} />
@@ -210,7 +339,10 @@ export function AccountMapView() {
       </div>
 
       {projection !== null ? (
-        <ProjectionBreakdownTable result={projection} />
+        <ProjectionBreakdownTable
+          result={projection}
+          baselineResult={whatIfMode ? baselineProjection : null}
+        />
       ) : null}
 
       <AccountMapSheet
@@ -220,6 +352,8 @@ export function AccountMapView() {
         onTabChange={setTab}
         selection={selection}
         onSelectionChange={setSelection}
+        scenario={whatIfMode ? scenario : null}
+        onScenarioChange={whatIfMode ? setScenario : undefined}
       />
     </div>
   )

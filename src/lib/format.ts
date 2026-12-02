@@ -8,6 +8,13 @@ export function formatCurrency(amount: number): string {
   return currency.format(amount)
 }
 
+export function formatSignedCurrencyDelta(delta: number): string {
+  if (delta > 0) {
+    return `+${formatCurrency(delta)}`
+  }
+  return formatCurrency(delta)
+}
+
 export function formatMonthly(amount: number): string {
   return `${formatCurrency(amount)}/mo`
 }

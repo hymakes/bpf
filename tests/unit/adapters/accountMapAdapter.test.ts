@@ -212,6 +212,31 @@ describe('toReactFlowElements projection overlay', () => {
       projectedBalance: null,
       projectionLabel: 'Not in projection',
       isProjectedNegative: false,
+      baselineProjectedBalance: null,
+      projectedDelta: null,
+    })
+  })
+
+  it('includes baseline projected balances and signed deltas in What-If Mode', () => {
+    const flow = toReactFlowElements(buildAccountMap(populatedSnapshot()), {
+      horizonYears: 10,
+      endBalances: { checking: 15000, retirement: 75000 },
+      baselineEndBalances: { checking: 12500, retirement: 80000 },
+    })
+    const checking = flow.nodes.find((node) => node.id === 'account:checking')
+    const retirement = flow.nodes.find(
+      (node) => node.id === 'account:retirement',
+    )
+
+    expect(checking?.data).toMatchObject({
+      projectedBalance: 15000,
+      baselineProjectedBalance: 12500,
+      projectedDelta: 2500,
+    })
+    expect(retirement?.data).toMatchObject({
+      projectedBalance: 75000,
+      baselineProjectedBalance: 80000,
+      projectedDelta: -5000,
     })
   })
 })

@@ -110,6 +110,8 @@ describe('groupProjectionByYear', () => {
       transfersIn: 2500,
       transfersOut: 2300,
       endingBalance: 12295,
+      baselineEndingBalance: null,
+      endingBalanceDelta: null,
     })
     expect(firstMonth.accountRows).toEqual([
       {
@@ -121,6 +123,8 @@ describe('groupProjectionByYear', () => {
         transfersIn: 2000,
         transfersOut: 2300,
         endingBalance: 1700,
+        baselineEndingBalance: null,
+        endingBalanceDelta: null,
       },
       {
         id: 'month:1:account:retirement',
@@ -131,7 +135,40 @@ describe('groupProjectionByYear', () => {
         transfersIn: 500,
         transfersOut: 0,
         endingBalance: 10595,
+        baselineEndingBalance: null,
+        endingBalanceDelta: null,
       },
     ])
+  })
+
+  it('computes baseline ending balances and deltas when a baseline projection is supplied', () => {
+    const baseline = runProjection(
+      sampleInput({
+        horizonYears: 1,
+        startMonth: { year: 2026, month: 1 },
+      }),
+    )
+    const scenario = runProjection(
+      sampleInput({
+        horizonYears: 1,
+        startMonth: { year: 2026, month: 1 },
+        costs: { funderAccountId: 'checking', monthlyAmount: 1500 },
+      }),
+    )
+
+    const firstMonth = groupProjectionByYear(scenario, 2026, baseline)[0]
+      .months[0]
+
+    expect(firstMonth.aggregate).toMatchObject({
+      endingBalance: 12595,
+      baselineEndingBalance: 12295,
+      endingBalanceDelta: 300,
+    })
+    expect(firstMonth.accountRows[0]).toMatchObject({
+      accountId: 'checking',
+      endingBalance: 2000,
+      baselineEndingBalance: 1700,
+      endingBalanceDelta: 300,
+    })
   })
 })
