@@ -42,26 +42,25 @@ import type {
 } from '@/domain/types'
 import { AccountMapView } from '@/views/AccountMapView'
 import { DashboardView } from '@/views/DashboardView'
-import { LandingView } from '@/views/LandingView'
+import { LandingView } from '@/views/landing/LandingView'
 import { RetirementPlannerView } from '@/views/RetirementPlannerView'
 import { SetupView } from '@/views/SetupView'
 
 type AppState =
-  | { status: 'ready'; snapshot: Snapshot; hasSavedPlan: boolean }
+  | { status: 'ready'; snapshot: Snapshot }
   | { status: 'error'; error: SnapshotLoadError }
 
 function loadInitialState(): AppState {
   const result = loadSnapshot()
 
   if (result.status === 'ok') {
-    return { status: 'ready', snapshot: result.snapshot, hasSavedPlan: true }
+    return { status: 'ready', snapshot: result.snapshot }
   }
 
   if (result.status === 'empty') {
     return {
       status: 'ready',
       snapshot: createEmptySnapshot(),
-      hasSavedPlan: false,
     }
   }
 
@@ -84,7 +83,6 @@ export default function App() {
       setState({
         status: 'ready',
         snapshot: nextSnapshot,
-        hasSavedPlan: true,
       })
     },
     [state],
@@ -231,7 +229,6 @@ export default function App() {
           setState({
             status: 'ready',
             snapshot: createEmptySnapshot(),
-            hasSavedPlan: false,
           })
         }}
       />
@@ -242,7 +239,6 @@ export default function App() {
     <SnapshotContext.Provider
       value={{
         snapshot: state.snapshot,
-        hasSavedPlan: state.hasSavedPlan,
         updateProfile: updateProfileValues,
         addAccount,
         updateAccount,

@@ -11,7 +11,6 @@ import type {
 
 export interface SnapshotContextValue {
   snapshot: Snapshot
-  hasSavedPlan: boolean
   updateProfile: (patch: Partial<Profile>) => void
   addAccount: (account: Account) => void
   updateAccount: (id: string, patch: Partial<Account>) => void

@@ -269,16 +269,20 @@ describe('guided setup and dashboard', () => {
     })
     const firstRender = renderApp('/dashboard')
 
-    expect(
-      screen.getByRole('heading', { name: /budget donut/i }),
-    ).toBeInTheDocument()
-    expect(screen.getAllByText(/^\$1,200\/mo$/i).length).toBeGreaterThan(0)
+    const heading = screen.getByRole('heading', { name: /budget donut/i })
+    expect(heading).toBeInTheDocument()
+
+    const card = heading.closest('[data-slot="card"]') as HTMLElement
+    expect(within(card).getByLabelText('Housing')).toHaveValue(1200)
     expect(screen.getByText(/^\$2,100\/mo$/i)).toBeInTheDocument()
 
     firstRender.unmount()
     renderApp('/dashboard')
 
-    expect(screen.getAllByText(/^\$1,200\/mo$/i).length).toBeGreaterThan(0)
+    const refreshedCard = screen
+      .getByRole('heading', { name: /budget donut/i })
+      .closest('[data-slot="card"]') as HTMLElement
+    expect(within(refreshedCard).getByLabelText('Housing')).toHaveValue(1200)
 
     window.localStorage.setItem(
       STORAGE_KEY,
