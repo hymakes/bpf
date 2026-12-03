@@ -86,8 +86,12 @@ describe('short-term rating and cash reserve allocation', () => {
     expect(within(card).getByText('100% funded')).toBeInTheDocument()
     expect(within(card).getByText('5.0 months')).toBeInTheDocument()
     expect(within(card).getByText(/1 of 2 goals funded/)).toBeInTheDocument()
-    expect(within(card).getByText('Saved so far')).toBeInTheDocument()
-    expect(within(card).getByText('Covered by allocation')).toBeInTheDocument()
+    expect(
+      within(card).getByRole('columnheader', { name: 'Saved so far' }),
+    ).toBeInTheDocument()
+    expect(
+      within(card).getByRole('columnheader', { name: 'Covered by allocation' }),
+    ).toBeInTheDocument()
 
     const bikeRow = screen.getByText('bike').closest('tr') as HTMLElement
     const tripRow = screen.getByText('trip').closest('tr') as HTMLElement
@@ -153,6 +157,64 @@ describe('short-term rating and cash reserve allocation', () => {
 
     expect(months).toHaveValue(3)
     expect(storedSnapshot().profile.emergencyTargetMonths).toBe(3)
+  })
+
+  it('adds a Savings Goal from the short-term rating card', async () => {
+    const user = userEvent.setup()
+    fundedSeed()
+    renderDashboard()
+
+    await user.type(screen.getByLabelText('Goal name'), 'New laptop')
+    await user.type(screen.getByLabelText('Target amount'), '1200')
+    await user.type(screen.getByLabelText('Saved so far'), '200')
+    await user.click(screen.getByRole('button', { name: /^add goal$/i }))
+
+    const stored = storedSnapshot()
+    const added = stored.savingsGoals.find((goal) => goal.name === 'New laptop')
+    expect(added).toMatchObject({
+      targetAmount: 1200,
+      currentSaved: 200,
+      targetDate: null,
+    })
+    expect(stored.priorityOrder).toEqual([
+      EMERGENCY_FUND_ID,
+      'bike',
+      'trip',
+      added?.id,
+    ])
+
+    const row = screen.getByText('New laptop').closest('tr') as HTMLElement
+    expect(within(row).getByText('$1,200')).toBeInTheDocument()
+    expect(within(row).getByText('$200')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal name')).toHaveValue('')
+  })
+
+  it('adds a goal without a target as a No target row with its task', async () => {
+    const user = userEvent.setup()
+    fundedSeed()
+    renderDashboard()
+
+    await user.type(screen.getByLabelText('Goal name'), 'Someday')
+    await user.click(screen.getByRole('button', { name: /^add goal$/i }))
+
+    const row = screen.getByText('Someday').closest('tr') as HTMLElement
+    expect(within(row).getByText('No target')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /complete the target for someday/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('rejects adding a goal without a name', async () => {
+    const user = userEvent.setup()
+    fundedSeed()
+    renderDashboard()
+
+    await user.click(screen.getByRole('button', { name: /^add goal$/i }))
+
+    expect(
+      within(shortTermCard()).getByText('Goal name must not be empty'),
+    ).toBeInTheDocument()
+    expect(storedSnapshot().savingsGoals).toHaveLength(2)
   })
 
   it('shows the Emergency Fund row even when there are no Savings Goals', () => {

@@ -27,12 +27,14 @@ import {
   restoreCostsNode as restoreCostsNodeInSnapshot,
   setCostsFundingAccount as setCostsFundingAccountInSnapshot,
 } from '@/domain/costs'
+import { addSavingsGoal as addSavingsGoalToSnapshot } from '@/domain/savingsGoals'
 import { markSetupComplete } from '@/domain/setup'
 import { movePriorityItem as movePriorityItemInSnapshot } from '@/domain/shortTerm'
 import type {
   Account,
   Income,
   Profile,
+  SavingsGoal,
   Snapshot,
   Transfer,
 } from '@/domain/types'
@@ -189,6 +191,13 @@ export default function App() {
     [mutate],
   )
 
+  const addSavingsGoal = useCallback(
+    (goal: SavingsGoal) => {
+      mutate((current) => addSavingsGoalToSnapshot(current, goal))
+    },
+    [mutate],
+  )
+
   const completeSetup = useCallback(
     (nextSnapshot: Snapshot) => {
       if (state.status !== 'ready') {
@@ -239,6 +248,7 @@ export default function App() {
         deleteCostsNode,
         restoreCostsNode,
         movePriorityItem,
+        addSavingsGoal,
         completeSetup,
       }}
     >

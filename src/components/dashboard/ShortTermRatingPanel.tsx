@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSnapshot } from '@/app/SnapshotContext'
 import { Badge } from '@/components/ui/badge'
+import { AddSavingsGoalForm } from '@/components/dashboard/AddSavingsGoalForm'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -255,6 +256,8 @@ export function ShortTermRatingPanel() {
             })}
           </TableBody>
         </Table>
+
+        <AddSavingsGoalForm />
       </CardContent>
     </Card>
   )

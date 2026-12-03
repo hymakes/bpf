@@ -3,6 +3,7 @@ import type {
   Account,
   Income,
   Profile,
+  SavingsGoal,
   Snapshot,
   Transfer,
 } from '@/domain/types'
@@ -24,6 +25,7 @@ export interface SnapshotContextValue {
   deleteCostsNode: () => void
   restoreCostsNode: () => void
   movePriorityItem: (id: string, direction: 'up' | 'down') => void
+  addSavingsGoal: (goal: SavingsGoal) => void
   completeSetup: (snapshot: Snapshot) => void
 }
 
