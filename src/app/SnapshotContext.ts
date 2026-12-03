@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type {
   Account,
+  Budget,
   Income,
   Profile,
   SavingsGoal,
@@ -26,6 +27,7 @@ export interface SnapshotContextValue {
   restoreCostsNode: () => void
   movePriorityItem: (id: string, direction: 'up' | 'down') => void
   addSavingsGoal: (goal: SavingsGoal) => void
+  updateBudget: (patch: Partial<Budget>) => void
   completeSetup: (snapshot: Snapshot) => void
 }
 

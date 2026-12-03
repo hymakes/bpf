@@ -77,7 +77,7 @@ export function DashboardView() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <BudgetDonut budget={snapshot.budget} />
+        <BudgetDonut />
         <TasksPanel tasks={tasks} />
       </div>
     </div>

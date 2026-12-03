@@ -299,6 +299,75 @@ describe('guided setup and dashboard', () => {
     expect(screen.getByText(/no monthly costs yet/i)).toBeInTheDocument()
   })
 
+  it('labels each budget category with its percentage of the total', () => {
+    seedSnapshot((snapshot) => {
+      snapshot.budget = {
+        housing: 1200,
+        food: 400,
+        transportation: 150,
+        utilities: 200,
+        insurance: 100,
+        subscriptions: 50,
+      }
+    })
+    renderApp('/dashboard')
+
+    const card = screen
+      .getByRole('heading', { name: /budget donut/i })
+      .closest('[data-slot="card"]') as HTMLElement
+
+    for (const [label, percent] of [
+      ['Housing', '57%'],
+      ['Food', '19%'],
+      ['Transportation', '7%'],
+      ['Utilities', '10%'],
+      ['Insurance', '5%'],
+      ['Subscriptions', '2%'],
+    ] as const) {
+      const input = within(card).getByLabelText(label)
+      const row = input.parentElement as HTMLElement
+      expect(within(row).getByText(percent)).toBeInTheDocument()
+    }
+  })
+
+  it('edits a budget category on the dashboard and persists it', async () => {
+    const user = userEvent.setup()
+    seedSnapshot((snapshot) => {
+      snapshot.budget.housing = 1200
+      snapshot.budget.food = 400
+    })
+    renderApp('/dashboard')
+
+    const card = screen
+      .getByRole('heading', { name: /budget donut/i })
+      .closest('[data-slot="card"]') as HTMLElement
+    const housing = within(card).getByLabelText('Housing')
+
+    await user.clear(housing)
+    await user.type(housing, '1500')
+
+    expect(storedSnapshot().budget.housing).toBe(1500)
+    expect(within(card).getByText(/^\$1,900\/mo$/i)).toBeInTheDocument()
+
+    const row = housing.parentElement as HTMLElement
+    expect(within(row).getByText('79%')).toBeInTheDocument()
+  })
+
+  it('restores the saved amount when a budget field is cleared', async () => {
+    const user = userEvent.setup()
+    seedSnapshot((snapshot) => {
+      snapshot.budget.housing = 1200
+    })
+    renderApp('/dashboard')
+
+    const housing = screen.getByLabelText('Housing')
+    await user.clear(housing)
+    await user.tab()
+
+    expect(housing).toHaveValue(1200)
+    expect(storedSnapshot().budget.housing).toBe(1200)
+  })
+
   it('shows task deep links that open the matching setup section', async () => {
     seedSnapshot((snapshot) => {
       snapshot.profile.currentAge = null

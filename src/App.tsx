@@ -22,6 +22,7 @@ import {
   updateIncome as updateIncomeInSnapshot,
   updateTransfer as updateTransferInSnapshot,
 } from '@/domain/accountMap'
+import { updateBudget as updateBudgetInSnapshot } from '@/domain/budget'
 import {
   deleteCostsNode as deleteCostsNodeFromSnapshot,
   restoreCostsNode as restoreCostsNodeInSnapshot,
@@ -32,6 +33,7 @@ import { markSetupComplete } from '@/domain/setup'
 import { movePriorityItem as movePriorityItemInSnapshot } from '@/domain/shortTerm'
 import type {
   Account,
+  Budget,
   Income,
   Profile,
   SavingsGoal,
@@ -198,6 +200,13 @@ export default function App() {
     [mutate],
   )
 
+  const updateBudget = useCallback(
+    (patch: Partial<Budget>) => {
+      mutate((current) => updateBudgetInSnapshot(current, patch))
+    },
+    [mutate],
+  )
+
   const completeSetup = useCallback(
     (nextSnapshot: Snapshot) => {
       if (state.status !== 'ready') {
@@ -249,6 +258,7 @@ export default function App() {
         restoreCostsNode,
         movePriorityItem,
         addSavingsGoal,
+        updateBudget,
         completeSetup,
       }}
     >

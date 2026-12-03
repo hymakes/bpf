@@ -1,4 +1,5 @@
-import type { Budget } from './types'
+import type { Budget, Snapshot } from './types'
+import { isNonNegativeNumber } from './validation'
 
 export const BUDGET_CATEGORIES = [
   { key: 'housing', label: 'Housing', color: 'var(--chart-1)' },
@@ -57,4 +58,28 @@ export function getBudgetSlices(budget: Budget): BudgetSlice[] {
       color: category.color,
     }
   })
+}
+
+/**
+ * Replace one or more budget category amounts. Invalid amounts throw so callers
+ * never persist a negative or non-finite budget.
+ */
+export function updateBudget(
+  snapshot: Snapshot,
+  patch: Partial<Budget>,
+): Snapshot {
+  const budget = { ...snapshot.budget }
+
+  for (const category of BUDGET_CATEGORIES) {
+    const value = patch[category.key]
+    if (value === undefined) {
+      continue
+    }
+    if (!isNonNegativeNumber(value)) {
+      throw new Error(`${category.label} must be zero or more`)
+    }
+    budget[category.key] = value
+  }
+
+  return { ...snapshot, budget }
 }
