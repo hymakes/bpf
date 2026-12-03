@@ -159,11 +159,36 @@ describe('short-term rating and cash reserve allocation', () => {
     expect(storedSnapshot().profile.emergencyTargetMonths).toBe(3)
   })
 
+  it('keeps the add-goal form collapsed until the button is clicked', async () => {
+    const user = userEvent.setup()
+    fundedSeed()
+    renderDashboard()
+
+    expect(screen.queryByLabelText('Goal name')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', {
+      name: /add a savings goal/i,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+    expect(screen.getByLabelText('Goal name')).toBeInTheDocument()
+    const close = screen.getByRole('button', {
+      name: /close add goal form/i,
+    })
+    expect(close).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(close)
+    expect(screen.queryByLabelText('Goal name')).not.toBeInTheDocument()
+  })
+
   it('adds a Savings Goal from the short-term rating card', async () => {
     const user = userEvent.setup()
     fundedSeed()
     renderDashboard()
 
+    await user.click(
+      screen.getByRole('button', { name: /add a savings goal/i }),
+    )
     await user.type(screen.getByLabelText('Goal name'), 'New laptop')
     await user.type(screen.getByLabelText('Target amount'), '1200')
     await user.type(screen.getByLabelText('Saved so far'), '200')
@@ -194,6 +219,9 @@ describe('short-term rating and cash reserve allocation', () => {
     fundedSeed()
     renderDashboard()
 
+    await user.click(
+      screen.getByRole('button', { name: /add a savings goal/i }),
+    )
     await user.type(screen.getByLabelText('Goal name'), 'Someday')
     await user.click(screen.getByRole('button', { name: /^add goal$/i }))
 
@@ -209,6 +237,9 @@ describe('short-term rating and cash reserve allocation', () => {
     fundedSeed()
     renderDashboard()
 
+    await user.click(
+      screen.getByRole('button', { name: /add a savings goal/i }),
+    )
     await user.click(screen.getByRole('button', { name: /^add goal$/i }))
 
     expect(
