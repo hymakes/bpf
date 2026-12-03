@@ -387,7 +387,7 @@ describe('guided setup and dashboard', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps the placeholders labelled and shows the task and budget sections', () => {
+  it('shows the task and budget sections and a real short-term rating', () => {
     completeSeed()
     renderApp('/dashboard')
 
@@ -396,11 +396,11 @@ describe('guided setup and dashboard', () => {
       'Long-term rating',
       'Tasks',
       'Budget donut',
-      'Cash reserve',
     ]) {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
 
-    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(2)
+    expect(screen.queryByText(/^placeholder$/i)).not.toBeInTheDocument()
+    expect(screen.getByText('2.5 months')).toBeInTheDocument()
   })
 })

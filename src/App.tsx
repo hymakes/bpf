@@ -28,6 +28,7 @@ import {
   setCostsFundingAccount as setCostsFundingAccountInSnapshot,
 } from '@/domain/costs'
 import { markSetupComplete } from '@/domain/setup'
+import { movePriorityItem as movePriorityItemInSnapshot } from '@/domain/shortTerm'
 import type {
   Account,
   Income,
@@ -181,6 +182,13 @@ export default function App() {
     mutate((current) => restoreCostsNodeInSnapshot(current))
   }, [mutate])
 
+  const movePriorityItem = useCallback(
+    (id: string, direction: 'up' | 'down') => {
+      mutate((current) => movePriorityItemInSnapshot(current, id, direction))
+    },
+    [mutate],
+  )
+
   const completeSetup = useCallback(
     (nextSnapshot: Snapshot) => {
       if (state.status !== 'ready') {
@@ -230,6 +238,7 @@ export default function App() {
         setCostsFundingAccount,
         deleteCostsNode,
         restoreCostsNode,
+        movePriorityItem,
         completeSetup,
       }}
     >

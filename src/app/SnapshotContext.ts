@@ -23,6 +23,7 @@ export interface SnapshotContextValue {
   setCostsFundingAccount: (accountId: string | null) => void
   deleteCostsNode: () => void
   restoreCostsNode: () => void
+  movePriorityItem: (id: string, direction: 'up' | 'down') => void
   completeSetup: (snapshot: Snapshot) => void
 }
 

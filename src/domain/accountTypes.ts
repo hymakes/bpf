@@ -1,5 +1,6 @@
 import rawAccountTypes from './accountTypes.json'
 import type {
+  Account,
   AccountTypeCategory,
   AccountTypeConfig,
   AccountTypeId,
@@ -136,4 +137,9 @@ export function getAccountType(
   id: AccountTypeId,
 ): AccountTypeConfig | undefined {
   return accountTypesById.get(id)
+}
+
+/** Cash and savings Accounts fund short-term needs; investment Accounts don't. */
+export function isCashAccount(account: Account): boolean {
+  return accountTypesById.get(account.accountTypeId)?.category === 'cash'
 }

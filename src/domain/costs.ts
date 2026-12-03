@@ -1,4 +1,4 @@
-import { accountTypesById } from './accountTypes'
+import { isCashAccount } from './accountTypes'
 import { monthlyCosts } from './budget'
 import type { Account, Snapshot } from './types'
 
@@ -17,10 +17,6 @@ export interface CostsEdgeResolution {
 }
 
 export { monthlyCosts }
-
-function isCashAccount(account: Account): boolean {
-  return accountTypesById.get(account.accountTypeId)?.category === 'cash'
-}
 
 /**
  * Every Account the user may choose to fund Monthly Costs. Investment

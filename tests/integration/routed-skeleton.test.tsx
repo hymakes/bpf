@@ -113,7 +113,7 @@ describe('routed walking skeleton', () => {
     ).toBeInTheDocument()
   })
 
-  it('labels every dashboard placeholder as a placeholder', () => {
+  it('labels the dashboard sections and shows no placeholders', () => {
     renderApp('/dashboard')
 
     for (const section of [
@@ -121,11 +121,10 @@ describe('routed walking skeleton', () => {
       'Long-term rating',
       'Tasks',
       'Budget donut',
-      'Cash reserve',
     ]) {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
 
-    expect(screen.getAllByText(/^placeholder$/i)).toHaveLength(2)
+    expect(screen.queryByText(/^placeholder$/i)).not.toBeInTheDocument()
   })
 })

@@ -19,6 +19,16 @@ export function formatMonthly(amount: number): string {
   return `${formatCurrency(amount)}/mo`
 }
 
+/** Coverage in months, e.g. "5.0 months". */
+export function formatMonths(months: number): string {
+  return `${months.toFixed(1)} months`
+}
+
+/** A whole percentage, e.g. "83%". */
+export function formatPercent(percent: number): string {
+  return `${Math.round(percent)}%`
+}
+
 /**
  * The snapshot stores annual rates as decimals (0.07); the form shows whole
  * percents (7). These helpers own that conversion so UI components never do
