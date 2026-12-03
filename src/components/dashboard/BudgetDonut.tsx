@@ -168,7 +168,6 @@ export function BudgetDonut() {
                     {slice.label}
                   </Label>
                   <span className="flex items-center gap-2 text-sm">
-                    <span>{formatMonthly(slice.value)}</span>
                     <Badge variant="neutral">
                       {formatPercent(slice.percent)}
                     </Badge>
